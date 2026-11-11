@@ -1,26 +1,46 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
+@theme {
+  --color-dark-bg: #0B111E;
+  --color-dark-card: rgba(18, 26, 43, 0.75);
+  --color-dark-border: rgba(255, 255, 255, 0.08);
+  --color-dark-subtext: #8E9EB5;
+}
+
+:root {
+  --bg-primary: #0a0f1d;
+  --panel-bg: rgba(16, 24, 40, 0.72);
+  --panel-border: rgba(255, 255, 255, 0.08);
+  --panel-hover: rgba(255, 255, 255, 0.04);
+  --accent-blue: #38bdf8;
+  --text-muted: #8492a6;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
-  color: #F5F5F7;
-  background: #05070A;
-  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-primary);
+  color: #f1f5f9;
+  overflow: hidden;
+  user-select: none;
 }
 
-.font-logo {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, sans-serif;
-  letter-spacing: -0.02em;
-}
-
-.font-mono-data {
-  font-family: "SF Mono", "IBM Plex Mono", monospace;
+/* Glass Card Utility */
+.glass-panel {
+  background: var(--panel-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--panel-border);
+  border-radius: 1.25rem;
 }
 
 .glass {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(18, 26, 43, 0.75);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .glass-pill {
@@ -28,4 +48,23 @@ body {
   backdrop-filter: blur(16px) saturate(180%);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
   border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.font-logo {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, Inter, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.font-mono-data {
+  font-family: "SF Mono", "IBM Plex Mono", monospace;
+}
+
+/* Scrollbar tweaks */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
 }

@@ -41,11 +41,13 @@ LANGUAGE_NAMES = {
     "हिंदी": "Hindi"
 }
 
-def explain_weather(user_query: str, weather_data: dict, role: str = "General", extra_data: dict = None, language: str = "English"):
+def explain_weather(user_query: str, weather_data: dict, role: str = "General", extra_data: dict = None, language: str = "English", aqi_data: dict = None):
     role_instruction = ROLE_INSTRUCTIONS.get(role, ROLE_INSTRUCTIONS["General"])
     language_name = LANGUAGE_NAMES.get(language, "English")
 
     combined_data = {"core_weather": weather_data}
+    if aqi_data:
+        combined_data["air_quality"] = aqi_data
     if extra_data:
         combined_data["role_specific_data"] = extra_data
 
@@ -63,7 +65,7 @@ FORMAT RULES:
 - Use as many sentences as genuinely needed to make it clear and useful — don't force it to be artificially short, but don't ramble either. A couple of sentences is fine for a simple question; a bit more is fine if the situation actually has more nuance (e.g. conditions changing through the day).
 - Do not list out every single hour's forecast — summarize patterns instead (e.g. "rain picks up after 4pm and stays heavy into the evening").
 - Include the specific numbers that actually matter (temperature, peak rain chance, wind if relevant), explained in plain terms a common person would understand, not just raw stats.
-- End with a short, practical suggestion woven naturally into the answer, not as a separate labeled section.
+- End with one short, practical suggestion woven naturally into the answer, not as a separate labeled section.
 
 Now answer the user's question in this style, using only the real data provided.
 """

@@ -1,4 +1,4 @@
-def generate_alerts(weather_data: dict, role: str = "General"):
+def generate_alerts(weather_data: dict, role: str = "General", aqi_data: dict = None):
     alerts = []
     current = weather_data.get("current", {})
     hourly = weather_data.get("hourly", {})
@@ -6,6 +6,7 @@ def generate_alerts(weather_data: dict, role: str = "General"):
     temp = current.get("temperature_2m")
     wind = current.get("wind_speed_10m")
     precip_now = current.get("precipitation", 0)
+    uv = current.get("uv_index")
 
     rain_probs = hourly.get("precipitation_probability", [])
     max_rain_next_12h = max(rain_probs[:12]) if rain_probs else 0
@@ -43,6 +44,39 @@ def generate_alerts(weather_data: dict, role: str = "General"):
                 "title": "Cold conditions",
                 "message": f"Temperature is {temp}°C. Dress warmly, especially early morning and night.",
             })
+
+    # UV Index alerts
+    if uv is not None:
+        if uv >= 8:
+            alerts.append({
+                "level": "high",
+                "title": "Very High UV Index",
+                "message": f"UV Index is {uv}. High risk of harm from unprotected sun exposure. Wear SPF 30+ sunscreen, sunglasses, and protective clothing.",
+            })
+        elif uv >= 6:
+            alerts.append({
+                "level": "moderate",
+                "title": "High UV Index",
+                "message": f"UV Index is {uv}. Protection against sun damage is needed. Seek shade during midday peak hours.",
+            })
+
+    # AQI (Air Quality) alerts
+    if aqi_data:
+        us_aqi = aqi_data.get("us_aqi")
+        pm2_5 = aqi_data.get("pm2_5")
+        if us_aqi is not None:
+            if us_aqi >= 150:
+                alerts.append({
+                    "level": "high",
+                    "title": "Unhealthy Air Quality (AQI)",
+                    "message": f"US AQI is {us_aqi}" + (f" (PM2.5: {pm2_5} µg/m³)" if pm2_5 is not None else "") + ". Everyone may experience health effects. Limit outdoor exertion and consider wearing an N95 mask.",
+                })
+            elif us_aqi >= 100:
+                alerts.append({
+                    "level": "moderate",
+                    "title": "AQI: Sensitive Groups Caution",
+                    "message": f"US AQI is {us_aqi}. People with respiratory conditions, elderly, and children should limit prolonged outdoor exertion.",
+                })
 
     if precip_now and precip_now > 0:
         alerts.append({

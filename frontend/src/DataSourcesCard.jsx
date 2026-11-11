@@ -1,18 +1,26 @@
 const ROLE_SOURCES = {
-  General: ["Open-Meteo forecast API (temperature, humidity, wind, rain probability)"],
+  General: [
+    "Open-Meteo forecast API (temperature, humidity, wind, rain probability, UV index)",
+    "Open-Meteo Air Quality API (US AQI, PM2.5, PM10)",
+  ],
   Agriculture: [
-    "Open-Meteo forecast API (core conditions)",
+    "Open-Meteo forecast API (core conditions, UV index)",
     "Open-Meteo agriculture data (soil moisture, evapotranspiration)",
+    "Open-Meteo Air Quality API (ambient air indicators)",
   ],
   Marine: [
-    "Open-Meteo forecast API (core conditions)",
+    "Open-Meteo forecast API (core conditions, UV index)",
     "Open-Meteo Marine API (wave height, period, direction)",
   ],
   Aviation: [
     "Open-Meteo forecast API (core conditions)",
     "Open-Meteo aviation data (wind at altitude, visibility, cloud cover)",
+    "Open-Meteo Air Quality API (particulate & visibility indicators)",
   ],
-  "Smart City": ["Open-Meteo forecast API (rainfall accumulation, core conditions)"],
+  "Smart City": [
+    "Open-Meteo forecast API (rainfall accumulation, core conditions, UV index)",
+    "Open-Meteo Air Quality API (real-time US AQI, PM2.5, PM10)",
+  ],
 };
 
 export default function DataSourcesCard({ role, language }) {
@@ -35,7 +43,7 @@ export default function DataSourcesCard({ role, language }) {
         <div className="flex items-start gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-[#E8A33D] mt-1.5 flex-shrink-0" />
           <p className="text-xs text-[#F2EDE4] leading-relaxed">
-            Safety alerts: computed from live data thresholds (not official warnings)
+            Safety alerts: computed from live data thresholds (including high UV & unhealthy AQI).
           </p>
         </div>
         <div className="flex items-start gap-2">

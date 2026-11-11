@@ -19,20 +19,21 @@ export default function WeatherMap({ location }) {
   if (!location) return null;
 
   return (
-    <div className="glass rounded-3xl overflow-hidden p-6">
-      <p className="text-white/50 text-xs uppercase tracking-wide mb-4">Location</p>
-      <div className="h-[200px] rounded-2xl overflow-hidden">
-        <MapContainer center={[location.lat, location.lon]} zoom={10} style={{ height: "100%", width: "100%" }}>
-          <TileLayer
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution='&copy; OpenStreetMap contributors'
-          />
-          <Marker position={[location.lat, location.lon]}>
-            <Popup>{location.name}, {location.country}</Popup>
-          </Marker>
-          <RecenterMap lat={location.lat} lon={location.lon} />
-        </MapContainer>
-      </div>
+    <div className="w-full h-full min-h-[420px] rounded-2xl overflow-hidden relative">
+      <MapContainer center={[location.lat, location.lon]} zoom={10} style={{ height: "100%", width: "100%" }}>
+        <TileLayer
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; OpenStreetMap contributors'
+        />
+        <Marker position={[location.lat, location.lon]}>
+          <Popup>
+            <div className="text-slate-900 font-semibold text-xs">
+              {location.name}, {location.country}
+            </div>
+          </Popup>
+        </Marker>
+        <RecenterMap lat={location.lat} lon={location.lon} />
+      </MapContainer>
     </div>
   );
 }

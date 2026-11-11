@@ -14,13 +14,40 @@ function CloudIcon() {
   );
 }
 
-export default function TopBar({ role, setRole, language, setLanguage }) {
+export default function TopBar({ role, setRole, language, setLanguage, viewMode, setViewMode }) {
   return (
     <div className="sticky top-0 z-20 px-4 sm:px-6 py-4">
       <div className="glass rounded-2xl px-5 py-3.5 flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-2">
-          <CloudIcon />
-          <span className="font-logo text-lg font-semibold text-white">WeatherGPT</span>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <CloudIcon />
+            <span className="font-logo text-lg font-semibold text-white">WeatherGPT</span>
+          </div>
+
+          {setViewMode && (
+            <div className="glass-pill rounded-full p-0.5 flex ml-2 text-xs">
+              <button
+                onClick={() => setViewMode("dashboard")}
+                className={`px-3 py-1 rounded-full transition-all ${
+                  viewMode === "dashboard"
+                    ? "bg-sky-500 text-white font-medium shadow-sm"
+                    : "text-white/60 hover:text-white"
+                }`}
+              >
+                Dashboard
+              </button>
+              <button
+                onClick={() => setViewMode("chat")}
+                className={`px-3 py-1 rounded-full transition-all ${
+                  viewMode === "chat"
+                    ? "bg-sky-500 text-white font-medium shadow-sm"
+                    : "text-white/60 hover:text-white"
+                }`}
+              >
+                Ask AI
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
