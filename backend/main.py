@@ -125,7 +125,7 @@ async def chat_with_weathergpt(req: ChatRequest):
         }
 
 @app.get("/weather")
-async def get_weather(city: str = Query(...)):
+async def get_weather_by_city(city: str = Query(...)):
     if not city.strip():
         raise HTTPException(status_code=400, detail="City name is required")
     try:
