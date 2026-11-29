@@ -45,7 +45,7 @@ export default function RainMap({ lat = 12.9716, lon = 77.5946, cityName = "Curr
   }, [isPlaying, radarFrames]);
 
   return (
-    <div className="bg-[#121a2b]/70 border border-white/10 rounded-2xl p-4 backdrop-blur-md flex flex-col justify-between">
+    <div className="bg-[#0d1424]/75 border border-white/10 rounded-3xl p-5 backdrop-blur-2xl shadow-xl flex flex-col justify-between transition-all">
       <div className="flex items-center justify-between text-xs text-slate-300 font-medium mb-3">
         <span className="flex items-center gap-1.5">🌧️ Rain Map</span>
         <button

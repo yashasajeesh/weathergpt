@@ -38,7 +38,7 @@ async def fetch_weather_and_metrics(lat: float, lon: float, city_name: str, coun
     if cached is not None:
         return cached
 
-    async with httpx.AsyncClient(timeout=12.0) as client:
+    async with httpx.AsyncClient(timeout=8.0) as client:
         # 1. Fetch Current + Hourly + 7-Day + Sun/Moon timing
         weather_params = {
             "latitude": lat,
@@ -58,36 +58,20 @@ async def fetch_weather_and_metrics(lat: float, lon: float, city_name: str, coun
             "timezone": "auto"
         }
 
-        # 3. Fetch Last 30 Days (Insights)
-        today = datetime.now(timezone.utc).date()
-        past_30 = today - timedelta(days=30)
-        hist_params = {
-            "latitude": lat,
-            "longitude": lon,
-            "start_date": past_30.strftime("%Y-%m-%d"),
-            "end_date": (today - timedelta(days=1)).strftime("%Y-%m-%d"),
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-            "timezone": "auto"
-        }
-
+        # Lightning-fast parallel fetch of only real-time weather & AQI
         try:
-            w_res, aqi_res, hist_res = await asyncio.gather(
+            w_res, aqi_res = await asyncio.gather(
                 client.get(WEATHER_URL, params=weather_params),
-                client.get(AIR_QUALITY_URL, params=aqi_params),
-                client.get(HISTORICAL_URL, params=hist_params)
+                client.get(AIR_QUALITY_URL, params=aqi_params)
             )
             w_data = w_res.json() if w_res.status_code == 200 else {}
             aqi_data = aqi_res.json() if aqi_res.status_code == 200 else {}
-            hist_data = hist_res.json() if hist_res.status_code == 200 else {}
         except Exception:
-            # Fallback if historical fails or connection error
             w_res = await client.get(WEATHER_URL, params=weather_params)
-            aqi_res = await client.get(AIR_QUALITY_URL, params=aqi_params)
             w_data = w_res.json()
-            aqi_data = aqi_res.json()
-            hist_data = {}
+            aqi_data = {}
 
-    payload = format_weather_payload(w_data, aqi_data, hist_data, city_name, country, lat, lon)
+    payload = format_weather_payload(w_data, aqi_data, {}, city_name, country, lat, lon)
     set_cached(cache_key, payload)
     return payload
 

@@ -187,6 +187,20 @@ export default function App() {
     }
   }, [messages, isChatOpen]);
 
+  // Instant Startup: Load last viewed or default city from local storage
+  useEffect(() => {
+    const lastCity = localStorage.getItem("weathergpt_last_city") || "Kannur";
+    const cacheKey = `weathergpt_cache_${lastCity.toLowerCase().trim()}`;
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      try {
+        setWeatherData(JSON.parse(cached));
+      } catch {}
+    }
+    // Refresh silently in background
+    fetchWeather(lastCity, true);
+  }, []);
+
   const savedLocations = ["London", "New York", "Tokyo", "Bengaluru", "Dubai", "Sydney"];
 
   // Fetch Groq Weather Summary
@@ -320,16 +334,34 @@ export default function App() {
     };
   };
 
-  const fetchWeather = async (city) => {
+  const fetchWeather = async (city, silent = false) => {
     if (!city || !city.trim()) return;
-    setLoading(true);
+    const cleanCity = city.trim();
+    const cacheKey = `weathergpt_cache_${cleanCity.toLowerCase()}`;
+
+    // 1. Instant Cache Display (0ms latency)
+    const cached = localStorage.getItem(cacheKey);
+    let hasCache = false;
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        setWeatherData(parsed);
+        setActiveTab("Weather");
+        hasCache = true;
+      } catch {}
+    }
+
+    if (!hasCache && !silent) {
+      setLoading(true);
+    }
     setError(null);
 
     let finalData = null;
     try {
       const baseUrl = API_BASE_URL || "http://127.0.0.1:8000";
-      const res = await fetch(`${baseUrl}/weather?city=${encodeURIComponent(city.trim())}`, {
-        signal: AbortSignal.timeout(3000)
+      // Fast 1500ms timeout so user never waits 3s for offline backend
+      const res = await fetch(`${baseUrl}/weather?city=${encodeURIComponent(cleanCity)}`, {
+        signal: AbortSignal.timeout(1500)
       });
       if (res.ok) {
         finalData = await res.json();
@@ -338,15 +370,21 @@ export default function App() {
       }
     } catch {
       try {
-        finalData = await fetchDirectFallback(city.trim());
+        finalData = await fetchDirectFallback(cleanCity);
       } catch (err) {
-        setError(err.message || "Failed to load weather data.");
+        if (!hasCache) {
+          setError(err.message || "Failed to load weather data.");
+        }
       }
     }
 
     if (finalData) {
       setWeatherData(finalData);
       setActiveTab("Weather");
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(finalData));
+        localStorage.setItem("weathergpt_last_city", cleanCity);
+      } catch {}
       fetchGroqSummary(finalData);
     }
     setLoading(false);
@@ -739,191 +777,233 @@ export default function App() {
           {/* ─── MAIN DASHBOARD ─── */}
           {weatherData && activeTab === "Weather" && (
             <div className="grid grid-cols-12 gap-6 items-start">
-              {/* Left Column (8 cols) */}
-              <section className="col-span-12 lg:col-span-8 flex flex-col space-y-5">
-                {/* ─── FIXED HERO WEATHER CARD ─── */}
+              {/* Left Column (8 cols): Single Seamless Unified Cockpit Canvas */}
+              <section className="col-span-12 lg:col-span-8">
                 {(() => {
                   const theme = getTimeOfDayTheme(weatherData.sunrise, weatherData.sunset, weatherData.time);
 
                   return (
-                    <div className="relative overflow-hidden rounded-3xl bg-[#101726] border border-white/10 shadow-2xl backdrop-blur-xl">
-                      {/* 1. SCENIC BACKGROUND (Strictly placed behind top section, seamlessly faded) */}
-                      <div 
-                        className="absolute top-0 right-0 w-[65%] h-[75%] pointer-events-none select-none overflow-hidden"
-                        style={{
-                          maskImage: "linear-gradient(to right, transparent 0%, black 50%), linear-gradient(to top, transparent 0%, black 40%)",
-                          WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 50%), linear-gradient(to top, transparent 0%, black 40%)",
-                          maskComposite: "intersect",
-                          WebkitMaskComposite: "source-in",
-                        }}
-                      >
+                    <div className="relative overflow-hidden rounded-3xl bg-[#0d1424]/75 border border-white/10 shadow-2xl backdrop-blur-2xl">
+                      {/* 1. SCENIC ATMOSPHERIC BACKDROP (Spans ALMOST FULLY across the upper hero area, seamlessly blended) */}
+                      <div className="absolute top-0 right-0 w-full h-[380px] pointer-events-none select-none overflow-hidden">
                         <img
                           src={theme.bgImage}
-                          alt="Sky Backdrop"
-                          className="w-full h-full object-cover object-right-top opacity-85"
+                          alt="Atmospheric Sky Horizon"
+                          className="w-full h-full object-cover object-center md:object-right-top transition-all duration-1000 ease-in-out scale-105"
+                          style={{
+                            maskImage:
+                              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.3) 15%, black 65%), linear-gradient(to bottom, black 50%, transparent 100%)",
+                            WebkitMaskImage:
+                              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.3) 15%, black 65%), linear-gradient(to bottom, black 50%, transparent 100%)",
+                            maskComposite: "intersect",
+                            WebkitMaskComposite: "source-in",
+                          }}
                         />
-                        <div className={`absolute inset-0 bg-gradient-to-t ${theme.glow || theme.ambientGlow} mix-blend-screen`} />
+                        {/* Ambient Color Glow matching the time period */}
+                        <div className={`absolute inset-0 bg-gradient-to-tr ${theme.glow || theme.ambientGlow} mix-blend-screen opacity-70`} />
+                        {/* Smooth dark vignette overlays ensuring text on the left and dividers below remain 100% crisp */}
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#090d16] via-[#090d16]/75 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#0d1424] via-[#0d1424]/70 to-transparent" />
                       </div>
 
-                      {/* 2. CARD CONTENT */}
-                      <div className="relative z-10 p-6 flex flex-col justify-between">
-                        {/* Top: Location & Timestamp */}
+                      {/* 2. UNIFIED CONTENT STREAM (All seamlessly blended into one cohesive cockpit) */}
+                      <div className="relative z-10 p-6 md:p-8 flex flex-col space-y-6">
+                        {/* ─── HERO WEATHER TELEMETRY ─── */}
                         <div>
-                          <div className="inline-flex items-center space-x-1.5 text-sm font-semibold text-slate-100 cursor-pointer hover:text-sky-400 transition">
-                            <MapPin className="w-4 h-4 text-sky-400 shrink-0" />
-                            <span>{weatherData.city}, {weatherData.country}</span>
-                            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                          {/* Top: Location & Timestamp */}
+                          <div className="flex items-center justify-between">
+                            <div className="inline-flex items-center space-x-2 text-sm font-semibold text-slate-100 cursor-pointer hover:text-sky-400 transition">
+                              <MapPin className="w-4 h-4 text-sky-400 shrink-0" />
+                              <span>
+                                {weatherData.city}, {weatherData.country}
+                              </span>
+                              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                            </div>
+                            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300 border border-white/10 backdrop-blur-md">
+                              {theme.label || theme.period}
+                            </span>
                           </div>
-                          <p className="text-xs text-slate-400 font-medium mt-0.5 tracking-wide">
+                          <p className="text-xs text-slate-400 font-medium mt-1 tracking-wide">
                             {weatherData.time}
                           </p>
-                        </div>
 
-                        {/* Center: Weather Cloud + Temp + Condition */}
-                        <div className="my-5 flex items-center space-x-6">
-                          <div className="relative shrink-0 flex items-center justify-center">
-                            <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-4xl select-none filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
-                              {weatherData.icon || "⛅"}
+                          {/* Center: Weather Cloud + Temp + Condition */}
+                          <div className="my-6 flex items-center space-x-6">
+                            <div className="relative shrink-0 flex items-center justify-center">
+                              {/* Soft backdrop sun halo glow behind cloud */}
+                              <div className="absolute -top-1 -right-1 w-12 h-12 rounded-full bg-amber-400/50 blur-lg pointer-events-none"></div>
+                              <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-5xl select-none filter drop-shadow-[0_6px_16px_rgba(0,0,0,0.5)]">
+                                {weatherData.icon || "⛅"}
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="text-6xl font-light tracking-tight text-white font-sans">
-                            {unit === "C" ? `${weatherData.temperature}°C` : `${Math.round(weatherData.temperature * 1.8 + 32)}°F`}
-                          </div>
-
-                          <div className="flex flex-col justify-center">
-                            <h3 className="text-lg font-semibold text-white tracking-tight">
-                              {weatherData.condition}
-                            </h3>
-                            <p className="text-xs text-slate-400 font-medium mt-0.5">
-                              Feels like {unit === "C" ? `${weatherData.apparent_temperature}°` : `${Math.round(weatherData.apparent_temperature * 1.8 + 32)}°`}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* 3. Uniform 5-Column Metrics Strip across the full card width */}
-                        <div className="grid grid-cols-5 gap-3 pt-4 border-t border-white/10 text-xs">
-                          <div className="flex items-center space-x-2.5">
-                            <Droplets className="w-4 h-4 text-sky-400 shrink-0" />
-                            <div>
-                              <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">Humidity</p>
-                              <p className="font-semibold text-slate-100 mt-0.5">{weatherData.humidity}</p>
+                            <div className="text-6xl md:text-7xl font-light tracking-tight text-white font-sans">
+                              {unit === "C"
+                                ? `${weatherData.temperature}°C`
+                                : `${Math.round(weatherData.temperature * 1.8 + 32)}°F`}
                             </div>
-                          </div>
 
-                          <div className="flex items-center space-x-2.5">
-                            <Wind className="w-4 h-4 text-sky-400 shrink-0" />
-                            <div>
-                              <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">Wind</p>
-                              <p className="font-semibold text-slate-100 mt-0.5">{weatherData.wind}</p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center space-x-2.5">
-                            <Gauge className="w-4 h-4 text-sky-400 shrink-0" />
-                            <div>
-                              <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">Pressure</p>
-                              <p className="font-semibold text-slate-100 mt-0.5">{weatherData.pressure}</p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center space-x-2.5">
-                            <Eye className="w-4 h-4 text-sky-400 shrink-0" />
-                            <div>
-                              <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">Visibility</p>
-                              <p className="font-semibold text-slate-100 mt-0.5">{weatherData.visibility}</p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center space-x-2.5">
-                            <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                            <div>
-                              <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">UV Index</p>
-                              <p className="font-semibold text-slate-100 mt-0.5">
-                                {weatherData.uv_index} ({weatherData.uv_label})
+                            <div className="flex flex-col justify-center">
+                              <h3 className="text-xl font-semibold text-white tracking-tight">
+                                {weatherData.condition}
+                              </h3>
+                              <p className="text-xs text-slate-300 font-medium mt-0.5">
+                                Feels like{" "}
+                                {unit === "C"
+                                  ? `${weatherData.apparent_temperature}°`
+                                  : `${Math.round(weatherData.apparent_temperature * 1.8 + 32)}°`}
                               </p>
                             </div>
                           </div>
+
+                          {/* Uniform 5-Column Metrics Strip */}
+                          <div className="grid grid-cols-5 gap-3 pt-5 border-t border-white/[0.08] text-xs">
+                            <div className="flex items-center space-x-2.5">
+                              <Droplets className="w-4 h-4 text-sky-400 shrink-0" />
+                              <div>
+                                <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">
+                                  Humidity
+                                </p>
+                                <p className="font-semibold text-slate-100 mt-0.5">{weatherData.humidity}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2.5">
+                              <Wind className="w-4 h-4 text-sky-400 shrink-0" />
+                              <div>
+                                <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">
+                                  Wind
+                                </p>
+                                <p className="font-semibold text-slate-100 mt-0.5">{weatherData.wind}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2.5">
+                              <Gauge className="w-4 h-4 text-sky-400 shrink-0" />
+                              <div>
+                                <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">
+                                  Pressure
+                                </p>
+                                <p className="font-semibold text-slate-100 mt-0.5">{weatherData.pressure}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2.5">
+                              <Eye className="w-4 h-4 text-sky-400 shrink-0" />
+                              <div>
+                                <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">
+                                  Visibility
+                                </p>
+                                <p className="font-semibold text-slate-100 mt-0.5">{weatherData.visibility}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2.5">
+                              <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+                              <div>
+                                <p className="text-[10px] text-slate-400 uppercase font-medium tracking-wider">
+                                  UV Index
+                                </p>
+                                <p className="font-semibold text-slate-100 mt-0.5">
+                                  {weatherData.uv_index} ({weatherData.uv_label})
+                                </p>
+                              </div>
+                            </div>
+                          </div>
                         </div>
 
+                        {/* ─── HOURLY FORECAST (Seamlessly integrated, no disjointed box) ─── */}
+                        <div className="pt-6 border-t border-white/[0.08]">
+                          <div className="flex items-center justify-between mb-4">
+                            <span className="text-xs font-semibold text-slate-200 tracking-wide flex items-center gap-1.5">
+                              🕒 Hourly Forecast
+                            </span>
+                            <button className="text-xs text-slate-400 hover:text-white flex items-center transition cursor-pointer">
+                              Next 24 Hours <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                            </button>
+                          </div>
+                          <div className="flex items-center justify-between overflow-x-auto gap-3 py-1 scrollbar-none">
+                            {weatherData.hourly?.map((item, idx) => (
+                              <div
+                                key={idx}
+                                className="flex flex-col items-center min-w-[54px] p-2.5 rounded-2xl hover:bg-white/[0.06] transition-all space-y-2 text-xs"
+                              >
+                                <span className="text-[11px] text-slate-400 font-medium">{item.time}</span>
+                                <span className="text-xl">{item.icon}</span>
+                                {item.rain ? (
+                                  <span className="text-[10px] text-sky-400 font-semibold">💧 {item.rain}</span>
+                                ) : (
+                                  <span className="h-4"></span>
+                                )}
+                                <span className="font-semibold text-slate-200">
+                                  {unit === "C"
+                                    ? item.temp
+                                    : `${Math.round((parseInt(item.temp) || 20) * 1.8 + 32)}°`}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* ─── 7-DAY FORECAST (Seamlessly integrated, no disjointed box) ─── */}
+                        <div className="pt-6 border-t border-white/[0.08]">
+                          <div className="flex items-center justify-between mb-4">
+                            <span className="text-xs font-semibold text-slate-200 tracking-wide flex items-center gap-1.5">
+                              📅 7-Day Forecast
+                            </span>
+                            <button className="text-xs text-slate-400 hover:text-white flex items-center transition cursor-pointer">
+                              See More <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-7 gap-2">
+                            {weatherData.forecast?.map((day, idx) => (
+                              <div
+                                key={idx}
+                                className={`flex flex-col items-center p-3 rounded-2xl transition-all ${
+                                  day.active
+                                    ? "bg-white/[0.12] border border-white/20 shadow-lg"
+                                    : "bg-white/[0.03] border border-white/[0.05] hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                <span className="text-xs font-semibold text-slate-200">{day.day}</span>
+                                {day.sub && <span className="text-[10px] text-sky-400 font-medium">{day.sub}</span>}
+                                <span className="text-2xl my-2.5">{day.icon}</span>
+                                {day.rain && (
+                                  <span className="text-[10px] text-sky-400 mb-1 font-semibold">💧 {day.rain}</span>
+                                )}
+                                <span className="text-xs font-medium text-slate-300">{day.temp}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* ─── WEATHERGPT AI BRIEFING (Integrated seamlessly at the base) ─── */}
+                        <div className="pt-6 border-t border-white/[0.08]">
+                          <div className="p-4.5 rounded-2xl bg-sky-500/[0.08] border border-sky-400/20 backdrop-blur-md relative overflow-hidden">
+                            <div className="flex items-center space-x-2 text-xs font-semibold text-sky-400 mb-2">
+                              <Sparkles className="w-4 h-4 animate-pulse" />
+                              <span>WeatherGPT AI Briefing</span>
+                            </div>
+                            {aiLoading ? (
+                              <div className="flex items-center space-x-2 text-xs text-slate-400 py-1">
+                                <div className="w-3.5 h-3.5 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></div>
+                                <span>Synthesizing Groq LLM meteorological narrative...</span>
+                              </div>
+                            ) : (
+                              <p className="text-xs leading-relaxed text-slate-300">
+                                {aiSummary ||
+                                  `Expect ${weatherData.condition.toLowerCase()} throughout ${weatherData.city}. Temperatures are resting at ${weatherData.temperature}°C with moderate humidity. Ideal conditions for normal travel.`}
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   );
                 })()}
-
-                {/* Hourly Forecast */}
-                <div className="bg-[#121a2b]/70 border border-white/10 rounded-2xl p-5 backdrop-blur-md">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-medium text-slate-300">🕒 Hourly Forecast</span>
-                    <button className="text-xs text-slate-400 hover:text-white flex items-center">
-                      Next 24 Hours <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between overflow-x-auto gap-3 py-1">
-                    {weatherData.hourly?.map((item, idx) => (
-                      <div key={idx} className="flex flex-col items-center min-w-[50px] space-y-2 text-xs">
-                        <span className="text-[11px] text-slate-400">{item.time}</span>
-                        <span className="text-lg">{item.icon}</span>
-                        {item.rain ? (
-                          <span className="text-[10px] text-sky-400 font-medium">💧 {item.rain}</span>
-                        ) : (
-                          <span className="h-4"></span>
-                        )}
-                        <span className="font-medium text-slate-200">
-                          {unit === "C" ? item.temp : `${Math.round((parseInt(item.temp) || 20) * 1.8 + 32)}°`}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 7-Day Forecast */}
-                <div className="bg-[#121a2b]/70 border border-white/10 rounded-2xl p-5 backdrop-blur-md">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-medium text-slate-300">📅 7-Day Forecast</span>
-                    <button className="text-xs text-slate-400 hover:text-white flex items-center">
-                      See More <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-7 gap-2">
-                    {weatherData.forecast?.map((day, idx) => (
-                      <div
-                        key={idx}
-                        className={`flex flex-col items-center p-3 rounded-xl ${
-                          day.active ? "bg-white/10 border border-white/15" : "bg-white/5"
-                        }`}
-                      >
-                        <span className="text-xs font-medium">{day.day}</span>
-                        {day.sub && <span className="text-[10px] text-slate-400">{day.sub}</span>}
-                        <span className="text-xl my-2">{day.icon}</span>
-                        {day.rain && <span className="text-[10px] text-sky-400 mb-1">💧 {day.rain}</span>}
-                        <span className="text-xs font-medium text-slate-300">{day.temp}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* ─── GROQ AI WEATHER SUMMARY CARD (Fills the gap below 7-Day) ─── */}
-                <div className="bg-[#121a2b]/70 border border-sky-500/20 rounded-2xl p-5 backdrop-blur-md relative overflow-hidden">
-                  <div className="flex items-center space-x-2 text-xs font-medium text-sky-400 mb-2">
-                    <Sparkles className="w-4 h-4 animate-pulse" />
-                    <span>WeatherGPT AI Briefing</span>
-                  </div>
-                  {aiLoading ? (
-                    <div className="flex items-center space-x-2 text-xs text-slate-400">
-                      <div className="w-3 h-3 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></div>
-                      <span>Synthesizing Groq LLM weather narrative...</span>
-                    </div>
-                  ) : (
-                    <p className="text-xs leading-relaxed text-slate-300">
-                      {aiSummary ||
-                        `Expect ${weatherData.condition.toLowerCase()} throughout ${weatherData.city}. Temperatures are resting at ${weatherData.temperature}°C with moderate humidity. Ideal conditions for normal travel.`}
-                    </p>
-                  )}
-                </div>
               </section>
 
-              {/* Right Column (4 cols) */}
+              {/* Right Column (4 cols): Matching Seamless Glass Cockpit Widgets */}
               <section className="col-span-12 lg:col-span-4 flex flex-col space-y-4">
                 <RainMap lat={weatherData.lat} lon={weatherData.lon} cityName={weatherData.city} />
 
@@ -936,9 +1016,9 @@ export default function App() {
                   const sunY = 85 - 70 * Math.sin(angle);
 
                   return (
-                    <div className="bg-[#121a2b]/70 border border-white/10 rounded-2xl p-4 backdrop-blur-md">
+                    <div className="bg-[#0d1424]/75 border border-white/10 rounded-3xl p-5 backdrop-blur-2xl shadow-xl transition-all">
                       <div className="flex items-center justify-between text-xs text-slate-300 font-medium mb-1">
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex items-center gap-1.5 font-semibold text-slate-200">
                           <span className="w-2 h-2 rounded-full bg-amber-400"></span> Sun & Moon
                         </span>
                       </div>
@@ -988,8 +1068,8 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="mt-3 p-2.5 bg-white/5 border border-white/5 rounded-xl flex items-center justify-between text-xs text-slate-300">
-                        <div className="flex items-center space-x-2">
+                      <div className="mt-3.5 p-3 bg-white/[0.03] border border-white/[0.06] rounded-2xl flex items-center justify-between text-xs text-slate-300">
+                        <div className="flex items-center space-x-2.5">
                           <span className="text-base">{moon.icon}</span>
                           <span className="text-[11px] font-medium">
                             {moon.name} ({moon.illum}% illuminated)
@@ -1002,9 +1082,9 @@ export default function App() {
                 })()}
 
                 {/* Air Quality */}
-                <div className="bg-[#121a2b]/70 border border-white/10 rounded-2xl p-4 backdrop-blur-md">
-                  <div className="flex justify-between items-center text-xs text-slate-300 mb-2">
-                    <span className="flex items-center gap-1.5">🍃 Air Quality</span>
+                <div className="bg-[#0d1424]/75 border border-white/10 rounded-3xl p-5 backdrop-blur-2xl shadow-xl transition-all">
+                  <div className="flex justify-between items-center text-xs text-slate-300 mb-2.5">
+                    <span className="flex items-center gap-1.5 font-semibold text-slate-200">🍃 Air Quality</span>
                   </div>
                   <div
                     className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium border ${
@@ -1017,7 +1097,7 @@ export default function App() {
                   >
                     {weatherData.aqi_label} • {weatherData.aqi} AQI
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-2 mb-3">{getAqiAdvisory(weatherData.aqi)}</p>
+                  <p className="text-[11px] text-slate-400 mt-2 mb-3.5 leading-relaxed">{getAqiAdvisory(weatherData.aqi)}</p>
                   <div className="relative w-full py-1">
                     <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 via-orange-500 to-purple-600"></div>
                     <div
@@ -1028,9 +1108,9 @@ export default function App() {
                 </div>
 
                 {/* UV Index */}
-                <div className="bg-[#121a2b]/70 border border-white/10 rounded-2xl p-4 backdrop-blur-md">
-                  <div className="flex justify-between items-center text-xs text-slate-300 mb-2">
-                    <span className="flex items-center gap-1.5">☀️ UV Index</span>
+                <div className="bg-[#0d1424]/75 border border-white/10 rounded-3xl p-5 backdrop-blur-2xl shadow-xl transition-all">
+                  <div className="flex justify-between items-center text-xs text-slate-300 mb-2.5">
+                    <span className="flex items-center gap-1.5 font-semibold text-slate-200">☀️ UV Index</span>
                   </div>
                   <div
                     className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium border ${
@@ -1043,7 +1123,7 @@ export default function App() {
                   >
                     {weatherData.uv_index} • {weatherData.uv_label}
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-2 mb-3">{getUvAdvisory(weatherData.uv_index)}</p>
+                  <p className="text-[11px] text-slate-400 mt-2 mb-3.5 leading-relaxed">{getUvAdvisory(weatherData.uv_index)}</p>
                   <div className="relative w-full py-1">
                     <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-emerald-400 via-yellow-400 via-orange-400 to-rose-600"></div>
                     <div
