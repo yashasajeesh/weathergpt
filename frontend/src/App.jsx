@@ -1087,10 +1087,17 @@ export default function App() {
         }}
       >
         <div className="w-full px-4 md:px-6 lg:px-7 h-[82px] flex items-center justify-between gap-2.5 xl:gap-4">
-          {/* Brand */}
+          {/* Brand — Clicking logo or name returns to Home page */}
           <button
             type="button"
-            onClick={() => setActiveTab("Weather")}
+            onClick={() => {
+              setWeatherData(null);
+              setError(null);
+              setSearchInput("");
+              setLoading(false);
+              setActiveTab("Weather");
+            }}
+            title="Go to Home page"
             className="flex items-center gap-3 shrink-0 cursor-pointer group"
           >
             <div className="w-9 h-9 rounded-xl bg-white text-slate-950 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
