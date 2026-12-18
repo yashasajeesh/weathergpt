@@ -44,7 +44,7 @@ export default function HistoryChart({ cityName, unit = "C" }) {
         setHistoryData(null);
       }
     } catch {
-      setError("Couldn't load historical data. Make sure the backend server is running.");
+      setError("Historical archive unavailable while the backend server is offline.");
       setHistoryData(null);
     } finally {
       setLoading(false);
@@ -62,33 +62,35 @@ export default function HistoryChart({ cityName, unit = "C" }) {
     : [];
 
   return (
-    <div className="bg-[#0d1424]/75 border border-white/10 rounded-3xl p-6 backdrop-blur-2xl shadow-xl">
+    <div className="panel rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <p className="text-slate-200 text-sm font-semibold">Last 30 Days Climate Trend</p>
-          <p className="text-[11px] text-slate-400">
-            Historical daily highs, lows, and rainfall for {cityName}
+          <p className="text-[11px] uppercase tracking-[0.06em] font-medium text-zinc-400">
+            30-Day History
+          </p>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Daily highs, lows, and rainfall for {cityName}
           </p>
         </div>
         {!visible && (
           <button
             type="button"
             onClick={loadHistory}
-            className="text-xs px-3.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 hover:bg-sky-500/30 transition-colors cursor-pointer"
+            className="text-xs px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.1] text-zinc-200 hover:bg-white/[0.1] transition-colors cursor-pointer"
           >
-            Load History
+            Load archive
           </button>
         )}
       </div>
 
-      {loading && <p className="text-slate-400 text-xs py-4">Loading historical data...</p>}
+      {loading && <p className="text-zinc-500 text-xs py-4">Loading archive...</p>}
       {error && (
         <div className="flex items-center justify-between gap-3 py-2">
-          <p className="text-amber-400 text-xs">{error}</p>
+          <p className="text-amber-300/90 text-xs">{error}</p>
           <button
             type="button"
             onClick={loadHistory}
-            className="text-xs px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition cursor-pointer shrink-0"
+            className="text-xs px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 transition cursor-pointer shrink-0"
           >
             Retry
           </button>
@@ -98,41 +100,42 @@ export default function HistoryChart({ cityName, unit = "C" }) {
       {chartData.length > 0 && (
         <ResponsiveContainer width="100%" height={240}>
           <LineChart data={chartData}>
-            <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
-            <XAxis dataKey="date" stroke="rgba(255,255,255,0.45)" fontSize={10} interval={2} />
-            <YAxis stroke="rgba(255,255,255,0.45)" fontSize={10} />
+            <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="2 4" vertical={false} />
+            <XAxis dataKey="date" stroke="#52525b" tick={{ fill: "#71717a", fontSize: 10 }} interval={2} axisLine={false} tickLine={false} />
+            <YAxis stroke="#52525b" tick={{ fill: "#71717a", fontSize: 10 }} axisLine={false} tickLine={false} width={32} />
             <Tooltip
               contentStyle={{
-                background: "rgba(10,14,24,0.92)",
-                backdropFilter: "blur(10px)",
-                border: "1px solid rgba(255,255,255,0.15)",
-                borderRadius: "12px",
+                background: "#121216",
+                border: "1px solid rgba(255,255,255,0.1)",
+                borderRadius: "10px",
                 fontSize: "12px",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
               }}
-              labelStyle={{ color: "#fff" }}
+              labelStyle={{ color: "#e4e4e7", marginBottom: 4 }}
             />
-            <Legend wrapperStyle={{ fontSize: "11px", color: "#fff" }} />
+            <Legend wrapperStyle={{ fontSize: "11px", color: "#a1a1aa" }} />
             <Line
               type="monotone"
               dataKey="max"
-              stroke="#fbbf24"
-              strokeWidth={2}
+              stroke="#e4e4e7"
+              strokeWidth={1.75}
               dot={false}
               name={`Max °${unit}`}
             />
             <Line
               type="monotone"
               dataKey="min"
-              stroke="#38bdf8"
-              strokeWidth={2}
+              stroke="#71717a"
+              strokeWidth={1.5}
               dot={false}
               name={`Min °${unit}`}
             />
             <Line
               type="monotone"
               dataKey="rain"
-              stroke="#a78bfa"
-              strokeWidth={1.5}
+              stroke="#60a5fa"
+              strokeWidth={1.25}
+              strokeOpacity={0.8}
               dot={false}
               name="Rain (mm)"
             />

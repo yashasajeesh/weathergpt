@@ -45,40 +45,45 @@ export default function WeatherChart({ hourlyData, hourlyItems, unit = "C" }) {
   if (chartData.length === 0) return null;
 
   return (
-    <div className="bg-[#0d1424]/75 border border-white/10 rounded-3xl p-6 backdrop-blur-2xl shadow-xl">
-      <p className="text-slate-200 text-sm font-semibold mb-1">Next 24 Hours Trend</p>
-      <p className="text-[11px] text-slate-400 mb-4">
-        Temperature (°{unit}) and precipitation probability (%)
-      </p>
+    <div className="panel rounded-2xl p-6">
+      <div className="mb-4">
+        <p className="text-[11px] uppercase tracking-[0.06em] font-medium text-zinc-400">
+          Next 24 Hours
+        </p>
+        <p className="text-xs text-zinc-500 mt-0.5">
+          Temperature (°{unit}) and precipitation probability (%)
+        </p>
+      </div>
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={chartData}>
-          <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
-          <XAxis dataKey="time" stroke="rgba(255,255,255,0.45)" fontSize={10} />
-          <YAxis stroke="rgba(255,255,255,0.45)" fontSize={10} />
+          <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="2 4" vertical={false} />
+          <XAxis dataKey="time" stroke="#52525b" tick={{ fill: "#71717a", fontSize: 10 }} axisLine={false} tickLine={false} />
+          <YAxis stroke="#52525b" tick={{ fill: "#71717a", fontSize: 10 }} axisLine={false} tickLine={false} width={32} />
           <Tooltip
             contentStyle={{
-              background: "rgba(10,14,24,0.92)",
-              backdropFilter: "blur(10px)",
-              border: "1px solid rgba(255,255,255,0.15)",
-              borderRadius: "12px",
+              background: "#121216",
+              border: "1px solid rgba(255,255,255,0.1)",
+              borderRadius: "10px",
               fontSize: "12px",
+              boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
             }}
-            labelStyle={{ color: "#fff" }}
+            labelStyle={{ color: "#e4e4e7", marginBottom: 4 }}
           />
-          <Legend wrapperStyle={{ fontSize: "11px", color: "#fff" }} />
+          <Legend wrapperStyle={{ fontSize: "11px", color: "#a1a1aa" }} />
           <Line
             type="monotone"
             dataKey="temperature"
-            stroke="#fbbf24"
-            strokeWidth={2}
+            stroke="#f4f4f5"
+            strokeWidth={1.75}
             dot={false}
             name={`Temp (°${unit})`}
           />
           <Line
             type="monotone"
             dataKey="rainChance"
-            stroke="#38bdf8"
-            strokeWidth={2}
+            stroke="#60a5fa"
+            strokeWidth={1.5}
+            strokeOpacity={0.85}
             dot={false}
             name="Rain %"
           />

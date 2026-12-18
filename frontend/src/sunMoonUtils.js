@@ -21,7 +21,7 @@ function parseClockMinutes(str) {
   return null;
 }
 
-// 1. Calculate daylight duration and live sun progress along the trajectory (using city local time)
+// 1. Calculate daylight duration and live sun progress along the trajectory (city local time)
 export function getSunPosition(sunriseStr, sunsetStr, localTimeStr = null) {
   const riseMins = parseClockMinutes(sunriseStr);
   const setMins = parseClockMinutes(sunsetStr);
@@ -54,12 +54,12 @@ export function getSunPosition(sunriseStr, sunsetStr, localTimeStr = null) {
 
   return {
     daylight: `${daylightHours}h ${daylightMins}m`,
-    progress, // 0.0 to 1.0
+    progress,
     isDay,
   };
 }
 
-// 2. Approximate lunar cycle and phase description
+// 2. Approximate lunar cycle, illumination, and phase fraction (0..1)
 export function getMoonPhase() {
   const date = new Date();
   const knownNewMoon = new Date(Date.UTC(2023, 0, 21, 20, 53));
@@ -69,41 +69,41 @@ export function getMoonPhase() {
   const phaseFrac = cyclePos / synodicMonth;
   const illuminated = Math.round(((1 - Math.cos(phaseFrac * 2 * Math.PI)) / 2) * 100);
 
-  if (phaseFrac < 0.03 || phaseFrac > 0.97) return { name: "New Moon", icon: "🌑", illum: illuminated };
-  if (phaseFrac < 0.22) return { name: "Waxing Crescent", icon: "🌒", illum: illuminated };
-  if (phaseFrac < 0.28) return { name: "First Quarter", icon: "🌓", illum: illuminated };
-  if (phaseFrac < 0.47) return { name: "Waxing Gibbous", icon: "🌔", illum: illuminated };
-  if (phaseFrac < 0.53) return { name: "Full Moon", icon: "🌕", illum: illuminated };
-  if (phaseFrac < 0.72) return { name: "Waning Gibbous", icon: "🌖", illum: illuminated };
-  if (phaseFrac < 0.78) return { name: "Last Quarter", icon: "🌗", illum: illuminated };
-  return { name: "Waning Crescent", icon: "🌘", illum: illuminated };
+  if (phaseFrac < 0.03 || phaseFrac > 0.97) return { name: "New Moon", icon: "🌑", illum: illuminated, phase: phaseFrac };
+  if (phaseFrac < 0.22) return { name: "Waxing Crescent", icon: "🌒", illum: illuminated, phase: phaseFrac };
+  if (phaseFrac < 0.28) return { name: "First Quarter", icon: "🌓", illum: illuminated, phase: phaseFrac };
+  if (phaseFrac < 0.47) return { name: "Waxing Gibbous", icon: "🌔", illum: illuminated, phase: phaseFrac };
+  if (phaseFrac < 0.53) return { name: "Full Moon", icon: "🌕", illum: illuminated, phase: phaseFrac };
+  if (phaseFrac < 0.72) return { name: "Waning Gibbous", icon: "🌖", illum: illuminated, phase: phaseFrac };
+  if (phaseFrac < 0.78) return { name: "Last Quarter", icon: "🌗", illum: illuminated, phase: phaseFrac };
+  return { name: "Waning Crescent", icon: "🌘", illum: illuminated, phase: phaseFrac };
 }
 
-// 3. Dynamic Health Advice for AQI
+// 3. Concise Health Advice for AQI
 export function getAqiAdvisory(aqi) {
-  if (aqi === null || aqi === undefined) return "Air quality telemetry is currently unavailable.";
+  if (aqi === null || aqi === undefined) return "Air quality telemetry unavailable.";
   const val = Number(aqi);
-  if (Number.isNaN(val)) return "Air quality telemetry is currently unavailable.";
-  if (val <= 50) return "Safe and healthy to be outdoors.";
-  if (val <= 100) return "Acceptable air quality. Unusually sensitive people should limit prolonged exertion.";
-  if (val <= 150) return "Unhealthy for sensitive groups. Reduce strenuous outdoor exercise.";
-  if (val <= 200) return "Unhealthy air quality. Wear an N95 mask and close windows.";
-  if (val <= 300) return "Very unhealthy air quality. Avoid outdoor exertion.";
-  return "Hazardous air quality. Stay indoors and keep windows closed.";
+  if (Number.isNaN(val)) return "Air quality telemetry unavailable.";
+  if (val <= 50) return "Clean air. Ideal for outdoor activity.";
+  if (val <= 100) return "Acceptable air quality for most people.";
+  if (val <= 150) return "Sensitive groups should reduce prolonged exertion.";
+  if (val <= 200) return "Limit outdoor activity. Consider a mask outside.";
+  if (val <= 300) return "Avoid prolonged outdoor exertion.";
+  return "Hazardous conditions. Remain indoors.";
 }
 
-// 4. Dynamic Protection Advice for UV
+// 4. Concise Protection Advice for UV
 export function getUvAdvisory(uv) {
   const val = Number(uv) || 0;
-  if (val <= 2) return "Low UV. You can safely stay outdoors without sunscreen.";
-  if (val <= 5) return "Moderate UV. Use sun protection (SPF 30+) and wear sunglasses.";
-  if (val <= 7) return "High UV. Wear hats, sunglasses, and reapply sunscreen regularly.";
-  if (val <= 10) return "Very High UV. Extra protection needed. Avoid midday sun.";
-  return "Extreme UV. Unprotected skin burns in minutes. Seek shade.";
+  if (val <= 2) return "Minimal protection needed.";
+  if (val <= 5) return "SPF 30+ and sunglasses recommended midday.";
+  if (val <= 7) return "Seek shade between 11 AM and 3 PM. Reapply SPF.";
+  if (val <= 10) return "Extra protection required. Minimize direct sun.";
+  return "Extreme exposure risk. Avoid midday sun.";
 }
 
-// 5. Determines phase of day based on city's local hour or time string
-export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = null) {
+// 5. Restrained obsidian atmospheric tint derived from time of day & condition (no stock photo cutouts)
+export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = null, condition = "") {
   let currentHour = new Date().getHours();
 
   if (typeof localHour === "number" && localHour >= 0 && localHour <= 23) {
@@ -113,51 +113,59 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = nu
     if (mins !== null) currentHour = Math.floor(mins / 60);
   }
 
-  // Morning / Dawn (5 AM - 10 AM)
+  const cond = String(condition).toLowerCase();
+  if (/thunder|storm/.test(cond)) {
+    return {
+      period: "storm",
+      label: "Storm",
+      atmosphere:
+        "radial-gradient(ellipse 80% 70% at 88% 8%, rgba(113, 113, 122, 0.22), rgba(56, 72, 102, 0.14) 45%, transparent 78%)",
+    };
+  }
+  if (/rain|drizzle|shower/.test(cond)) {
+    return {
+      period: "rain",
+      label: "Precipitation",
+      atmosphere:
+        "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(56, 130, 186, 0.16), rgba(30, 58, 92, 0.1) 45%, transparent 78%)",
+    };
+  }
   if (currentHour >= 5 && currentHour < 10) {
     return {
       period: "morning",
-      label: "Morning Dawn",
-      bgImage: "https://images.unsplash.com/photo-1470240731273-7821a6eeb6bd?auto=format&fit=crop&w=1200&q=80",
-      glow: "from-amber-500/20 via-orange-500/10 to-transparent",
+      label: "Morning",
+      atmosphere:
+        "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(217, 155, 92, 0.16), rgba(146, 98, 60, 0.08) 45%, transparent 78%)",
     };
   }
-
-  // Afternoon / Midday (10 AM - 4 PM)
   if (currentHour >= 10 && currentHour < 16) {
     return {
       period: "afternoon",
-      label: "Daylight Peak",
-      bgImage: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
-      glow: "from-sky-500/20 via-blue-500/10 to-transparent",
+      label: "Daylight",
+      atmosphere:
+        "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(125, 165, 204, 0.15), rgba(64, 92, 128, 0.07) 45%, transparent 78%)",
     };
   }
-
-  // Sunset / Golden Hour (4 PM - 7 PM)
   if (currentHour >= 16 && currentHour < 19) {
     return {
       period: "sunset",
       label: "Golden Hour",
-      bgImage: "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=1200&q=80",
-      glow: "from-orange-600/30 via-rose-500/15 to-transparent",
+      atmosphere:
+        "radial-gradient(ellipse 80% 70% at 88% 8%, rgba(204, 118, 72, 0.18), rgba(120, 62, 74, 0.09) 45%, transparent 78%)",
     };
   }
-
-  // Evening / Dusk (7 PM - 9 PM)
   if (currentHour >= 19 && currentHour < 21) {
     return {
       period: "evening",
-      label: "Twilight Dusk",
-      bgImage: "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1200&q=80",
-      glow: "from-indigo-600/25 via-purple-900/15 to-transparent",
+      label: "Dusk",
+      atmosphere:
+        "radial-gradient(ellipse 80% 70% at 88% 8%, rgba(99, 102, 148, 0.16), rgba(55, 52, 82, 0.08) 45%, transparent 78%)",
     };
   }
-
-  // Night (9 PM - 5 AM) - Clear dark mountain starry sky
   return {
     period: "night",
-    label: "Midnight Calm",
-    bgImage: "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80",
-    glow: "from-blue-900/30 via-indigo-950/20 to-transparent",
+    label: "Night",
+    atmosphere:
+      "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(82, 92, 120, 0.16), rgba(39, 39, 48, 0.08) 48%, transparent 78%)",
   };
 }

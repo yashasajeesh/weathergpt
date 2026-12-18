@@ -1,20 +1,12 @@
 import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import L from "leaflet";
-
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-});
 
 function RecenterMap({ lat, lon }) {
   const map = useMap();
 
   useEffect(() => {
-    map.setView([lat, lon], map.getZoom() || 10, { animate: true });
+    map.setView([lat, lon], map.getZoom() || 7, { animate: true });
     const t = setTimeout(() => {
       map.invalidateSize();
     }, 100);
@@ -26,6 +18,7 @@ function RecenterMap({ lat, lon }) {
 
 export default function WeatherMap({ location }) {
   const [radarTileUrl, setRadarTileUrl] = useState(null);
+  const [radarTime, setRadarTime] = useState("");
   const [showRadar, setShowRadar] = useState(true);
 
   useEffect(() => {
@@ -38,7 +31,16 @@ export default function WeatherMap({ location }) {
         const past = data?.radar?.past;
         if (Array.isArray(past) && past.length > 0 && data.host) {
           const latest = past[past.length - 1];
+          // Universal Blue (scheme 2), capped at maxNativeZoom 7 per RainViewer public API
           setRadarTileUrl(`${data.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`);
+          if (latest.time) {
+            setRadarTime(
+              new Date(latest.time * 1000).toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+              })
+            );
+          }
         }
       })
       .catch(() => {});
@@ -51,36 +53,68 @@ export default function WeatherMap({ location }) {
   const lon = Number.isFinite(Number(location.lon)) ? Number(location.lon) : 77.5946;
 
   return (
-    <div className="w-full h-full min-h-[420px] rounded-2xl overflow-hidden relative">
-      {radarTileUrl && (
-        <button
-          type="button"
-          onClick={() => setShowRadar((prev) => !prev)}
-          className="absolute top-3 right-3 z-[1000] px-3 py-1.5 rounded-xl text-xs font-medium bg-[#0d1424]/90 border border-white/15 text-slate-100 hover:bg-sky-500/20 hover:border-sky-400/40 transition cursor-pointer backdrop-blur-md"
-        >
-          {showRadar ? "Hide Rain Radar" : "Show Rain Radar"}
-        </button>
-      )}
+    <div className="w-full h-full min-h-[460px] rounded-xl overflow-hidden relative bg-[#0b0b0e]">
+      <div className="absolute top-3 right-3 z-[1000] flex items-center gap-2">
+        {radarTime && showRadar && (
+          <span className="px-2.5 py-1.5 rounded-lg text-[11px] text-zinc-300 bg-[#09090b]/85 border border-white/[0.08] backdrop-blur-md tabular-nums">
+            Radar · {radarTime}
+          </span>
+        )}
+        {radarTileUrl && (
+          <button
+            type="button"
+            onClick={() => setShowRadar((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-medium border transition cursor-pointer backdrop-blur-md ${
+              showRadar
+                ? "bg-zinc-100 text-zinc-900 border-white/20 hover:bg-white"
+                : "bg-[#09090b]/85 text-zinc-300 border-white/[0.1] hover:text-white"
+            }`}
+          >
+            {showRadar ? "Precipitation On" : "Precipitation Off"}
+          </button>
+        )}
+      </div>
+
       <MapContainer
         center={[lat, lon]}
-        zoom={10}
+        zoom={7}
+        minZoom={2}
+        maxZoom={15}
         style={{ height: "100%", width: "100%" }}
       >
+        {/* Keyless OpenStreetMap tiles themed dark via CSS .dark-osm-tiles */}
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution="&copy; OpenStreetMap contributors &copy; CARTO"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution="&copy; OpenStreetMap contributors"
+          className="dark-osm-tiles"
+          maxZoom={19}
         />
         {showRadar && radarTileUrl && (
-          <TileLayer url={radarTileUrl} opacity={0.6} zIndex={500} />
+          <TileLayer
+            url={radarTileUrl}
+            opacity={0.62}
+            zIndex={500}
+            maxNativeZoom={7}
+            maxZoom={15}
+          />
         )}
-        <Marker position={[lat, lon]}>
+        <CircleMarker
+          center={[lat, lon]}
+          radius={6}
+          pathOptions={{
+            color: "#ffffff",
+            weight: 2,
+            fillColor: "#09090b",
+            fillOpacity: 0.9,
+          }}
+        >
           <Popup>
-            <div className="text-slate-900 font-semibold text-xs">
+            <div className="text-zinc-900 font-medium text-xs">
               {location.name}
               {location.country ? `, ${location.country}` : ""}
             </div>
           </Popup>
-        </Marker>
+        </CircleMarker>
         <RecenterMap lat={lat} lon={lon} />
       </MapContainer>
     </div>

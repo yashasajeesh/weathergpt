@@ -1,64 +1,61 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --color-dark-bg: #0B111E;
-  --color-dark-card: rgba(18, 26, 43, 0.75);
-  --color-dark-border: rgba(255, 255, 255, 0.08);
-  --color-dark-subtext: #8E9EB5;
+  --color-obsidian: #09090b;
+  --color-surface: #101013;
+  --color-surface-elevated: #16161a;
 }
 
 :root {
-  --bg-primary: #0a0f1d;
-  --panel-bg: rgba(16, 24, 40, 0.72);
-  --panel-border: rgba(255, 255, 255, 0.08);
-  --panel-hover: rgba(255, 255, 255, 0.04);
-  --accent-blue: #38bdf8;
-  --text-muted: #8492a6;
+  --bg-obsidian: #09090b;
+  --surface: #101013;
+  --surface-hover: rgba(255, 255, 255, 0.03);
+  --hairline: rgba(255, 255, 255, 0.06);
+  --hairline-strong: rgba(255, 255, 255, 0.11);
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #71717a;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
   padding: 0;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: var(--bg-primary);
-  color: #f1f5f9;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Glass Card Utility */
-.glass-panel {
-  background: var(--panel-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--panel-border);
-  border-radius: 1.25rem;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean keyless dark mode filter for OpenStreetMap raster tiles */
+.dark-osm-tiles {
+  filter: grayscale(100%) invert(100%) brightness(0.68) contrast(1.18);
+}
+
+/* Subtle panel utility */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
 }
 
 .glass {
-  background: rgba(18, 26, 43, 0.75);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(16, 16, 19, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--hairline);
 }
 
-.glass-pill {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.font-logo {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, Inter, sans-serif;
-  letter-spacing: -0.02em;
-}
-
-.font-mono-data {
-  font-family: "SF Mono", "IBM Plex Mono", monospace;
-}
-
-/* Custom utility animations & scrollbar hiding */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -69,7 +66,7 @@ body {
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.2s ease-out forwards;
+  animation: fadeIn 0.18s ease-out forwards;
 }
 
 .scrollbar-none {
@@ -80,21 +77,57 @@ body {
   display: none;
 }
 
-/* Scrollbar tweaks */
+/* Quiet refined scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.16);
 }
 
-/* Keep Leaflet controls crisp on dark background */
+/* Leaflet obsidian theme */
 .leaflet-container {
-  background: #090d16;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #0b0b0e;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(16, 16, 19, 0.92) !important;
+  color: #e4e4e7 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  width: 30px !important;
+  height: 30px !important;
+  line-height: 29px !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: rgba(39, 39, 42, 0.95) !important;
+  color: #ffffff !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(9, 9, 11, 0.72) !important;
+  color: #71717a !important;
+  font-size: 9px !important;
+  padding: 1px 6px !important;
+  border-top-left-radius: 6px;
+}
+
+.leaflet-control-attribution a {
+  color: #a1a1aa !important;
 }
