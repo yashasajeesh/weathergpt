@@ -578,6 +578,21 @@ export default function App() {
 
   const messagesEndRef = useRef(null);
   const fetchIdRef = useRef(0);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = e.target?.tagName?.toLowerCase();
+        if (tag !== "input" && tag !== "textarea") {
+          e.preventDefault();
+          searchInputRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleSetUnit = (nextUnit) => {
     setUnit(nextUnit);
@@ -888,7 +903,7 @@ export default function App() {
 
   return (
     <div
-      className="flex flex-col md:flex-row h-screen w-full text-slate-50 overflow-hidden relative transition-colors duration-700"
+      className="flex flex-col h-screen w-full text-slate-50 overflow-hidden relative transition-colors duration-700"
       style={{
         background: theme.shellBg,
         "--panel-bg": theme.panelBg,
@@ -901,26 +916,69 @@ export default function App() {
         style={{ background: theme.atmosphere }}
       />
 
-      {/* ─── SIDEBAR ─── */}
-      <aside
-        className="relative z-10 hidden md:flex w-[216px] flex-col justify-between p-4 border-r border-white/[0.1] backdrop-blur-xl shrink-0 transition-colors duration-500"
-        style={{ background: theme.sidebarBg }}
+      {/* ─── FULL-WIDTH COMMAND TOP BAR ─── */}
+      <header
+        className="relative z-20 w-full border-b border-white/[0.12] backdrop-blur-2xl shrink-0 transition-colors duration-500"
+        style={{ background: theme.headerBg }}
       >
-        <div className="space-y-8">
+        <div className="max-w-[1440px] mx-auto px-4 md:px-6 h-[68px] flex items-center justify-between gap-3 lg:gap-5">
+          {/* Brand */}
           <button
             type="button"
             onClick={() => setActiveTab("Weather")}
-            className="flex items-center gap-2.5 px-2.5 pt-1.5 cursor-pointer group"
+            className="flex items-center gap-2.5 shrink-0 cursor-pointer group"
           >
-            <div className="w-6 h-6 rounded-md bg-white text-slate-950 flex items-center justify-center shadow-sm">
-              <Cloud className="w-3.5 h-3.5" strokeWidth={2.2} />
+            <div className="w-8 h-8 rounded-lg bg-white text-slate-950 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <Cloud className="w-4 h-4" strokeWidth={2.2} />
             </div>
-            <span className="font-semibold text-[15px] tracking-[-0.02em] text-white">
+            <span className="hidden sm:inline font-semibold text-[15px] tracking-[-0.02em] text-white">
               WeatherGPT
             </span>
           </button>
 
-          <nav className="space-y-1">
+          {/* Elevated Prominent Search Bar */}
+          {weatherData && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (searchInput.trim()) {
+                  void fetchWeather(searchInput);
+                  setSearchInput("");
+                  searchInputRef.current?.blur();
+                }
+              }}
+              className="relative flex-1 min-w-[180px] max-w-xl group"
+            >
+              <div className="flex items-center h-11 rounded-xl bg-white/[0.08] border border-white/[0.16] shadow-[0_2px_12px_rgba(0,0,0,0.2)] transition-all focus-within:bg-white/[0.12] focus-within:border-sky-300/60 focus-within:ring-2 focus-within:ring-sky-400/20 hover:border-white/[0.26]">
+                <Search
+                  className="w-4 h-4 ml-3.5 text-sky-300 shrink-0"
+                  strokeWidth={2}
+                />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search city, country, or airport..."
+                  className="flex-1 min-w-0 bg-transparent px-3 py-2 text-[13.5px] text-white placeholder-slate-300/75 focus:outline-none"
+                />
+                {!searchInput && (
+                  <kbd className="hidden sm:inline-flex items-center justify-center text-[10px] font-medium text-slate-300 border border-white/[0.18] bg-white/[0.05] px-1.5 py-0.5 rounded-md mr-1.5 leading-none">
+                    /
+                  </kbd>
+                )}
+                <button
+                  type="submit"
+                  className="mr-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-950 hover:bg-sky-100 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  Search
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Individual Standalone Feature Nav Buttons (Desktop) */}
+          <nav className="hidden lg:flex items-center gap-1.5 shrink-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.name;
@@ -929,24 +987,19 @@ export default function App() {
                   key={item.name}
                   type="button"
                   onClick={() => setActiveTab(item.name)}
-                  className={`relative w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-colors cursor-pointer ${
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] border transition-all cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? "bg-white/[0.1] text-white font-medium"
-                      : "text-slate-300/80 hover:text-white hover:bg-white/[0.06] font-normal"
+                      ? "bg-white/[0.14] border-white/[0.26] text-white font-semibold shadow-sm"
+                      : "bg-white/[0.03] border-white/[0.07] text-slate-200 hover:text-white hover:bg-white/[0.09] hover:border-white/[0.16] font-medium"
                   }`}
                 >
-                  {isActive && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-sky-300" />
-                  )}
-                  <div className="flex items-center gap-2.5 pl-1">
-                    <Icon
-                      className={`w-4 h-4 ${isActive ? "text-sky-300" : "text-slate-400"}`}
-                      strokeWidth={isActive ? 2 : 1.75}
-                    />
-                    <span>{item.name}</span>
-                  </div>
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-sky-300" : "text-slate-300"}`}
+                    strokeWidth={isActive ? 2.1 : 1.8}
+                  />
+                  <span>{item.name}</span>
                   {item.badge && (
-                    <span className="text-[10px] font-semibold tabular-nums text-amber-200 bg-amber-400/20 border border-amber-300/35 px-1.5 py-0.5 leading-none rounded-md">
+                    <span className="ml-0.5 text-[10px] font-bold tabular-nums text-amber-200 bg-amber-400/25 border border-amber-300/40 px-1.5 py-0.5 leading-none rounded-full">
                       {item.badge}
                     </span>
                   )}
@@ -954,77 +1007,23 @@ export default function App() {
               );
             })}
           </nav>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => setIsChatOpen(true)}
-          className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] text-slate-100 text-xs font-medium border border-white/[0.12] transition-colors cursor-pointer"
-        >
-          <span className="flex items-center gap-2">
-            <MessageSquare className="w-3.5 h-3.5 text-sky-300" strokeWidth={1.8} />
-            Ask Assistant
-          </span>
-          <ArrowUpRight className="w-3.5 h-3.5 text-slate-300" />
-        </button>
-      </aside>
-
-      {/* ─── MAIN COLUMN ─── */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-0">
-        {/* Top Bar */}
-        <header
-          className="h-14 flex items-center justify-between gap-3 px-4 md:px-7 border-b border-white/[0.1] backdrop-blur-xl shrink-0 transition-colors duration-500"
-          style={{ background: theme.headerBg }}
-        >
-          {weatherData ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (searchInput.trim()) {
-                  void fetchWeather(searchInput);
-                  setSearchInput("");
-                }
-              }}
-              className="relative flex-1 max-w-xs"
-            >
-              <Search
-                className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                strokeWidth={1.9}
-              />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search city..."
-                className="w-full bg-white/[0.06] border border-white/[0.12] rounded-lg pl-8 pr-10 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-sky-300/50 transition-colors"
-              />
-              <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-300 font-sans border border-white/[0.15] px-1 py-0.5 rounded leading-none">
-                ↵
-              </kbd>
-            </form>
-          ) : (
-            <div className="flex items-center gap-2 md:hidden">
-              <div className="w-5 h-5 rounded bg-white text-slate-950 flex items-center justify-center">
-                <Cloud className="w-3 h-3" strokeWidth={2.2} />
-              </div>
-              <span className="font-semibold text-sm tracking-tight">WeatherGPT</span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right Utilities */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setIsChatOpen(true)}
-              className="md:hidden p-1.5 rounded-lg bg-white/[0.08] border border-white/[0.12] text-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-sky-400/[0.14] hover:bg-sky-400/[0.22] border border-sky-300/30 text-sky-100 text-xs font-medium transition-colors cursor-pointer"
               aria-label="Open assistant"
             >
-              <MessageSquare className="w-4 h-4" strokeWidth={1.8} />
+              <MessageSquare className="w-3.5 h-3.5 text-sky-300" strokeWidth={1.9} />
+              <span className="hidden xl:inline">Assistant</span>
             </button>
-            <div className="flex bg-white/[0.06] border border-white/[0.12] rounded-lg p-0.5 text-[11px] font-medium tabular-nums">
+            <div className="flex h-9 items-center bg-white/[0.06] border border-white/[0.14] rounded-xl p-0.5 text-[11px] font-medium tabular-nums">
               <button
                 type="button"
                 onClick={() => handleSetUnit("C")}
-                className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                className={`h-full px-2.5 rounded-lg cursor-pointer transition-colors ${
                   unit === "C" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
                 }`}
               >
@@ -1033,7 +1032,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleSetUnit("F")}
-                className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
+                className={`h-full px-2.5 rounded-lg cursor-pointer transition-colors ${
                   unit === "F" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
                 }`}
               >
@@ -1041,7 +1040,11 @@ export default function App() {
               </button>
             </div>
           </div>
-        </header>
+        </div>
+      </header>
+
+      {/* ─── MAIN CONTENT ─── */}
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-0">
 
         {/* Scrollable Workspace */}
         <main className="flex-1 overflow-y-auto p-4 md:p-7">
@@ -1474,7 +1477,7 @@ export default function App() {
 
           {/* ─── MAIN WEATHER VIEW ─── */}
           {weatherData && activeTab === "Weather" && (
-            <div className="grid grid-cols-12 gap-5 items-start max-w-[1380px] mx-auto">
+            <div className="grid grid-cols-12 gap-5 items-start max-w-[1440px] mx-auto">
               {/* Left Primary Column */}
               <section className="col-span-12 lg:col-span-8">
                 <div className="relative overflow-hidden panel rounded-2xl">
@@ -1896,8 +1899,11 @@ export default function App() {
           )}
         </main>
 
-        {/* Mobile bottom nav */}
-        <nav className="md:hidden flex items-center justify-around border-t border-white/[0.06] bg-[#0b0b0d]/95 backdrop-blur-xl py-2 px-1 shrink-0">
+        {/* Mobile/tablet bottom nav */}
+        <nav
+          className="lg:hidden flex items-center justify-around border-t border-white/[0.1] backdrop-blur-xl py-2 px-1 shrink-0"
+          style={{ background: theme.headerBg }}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.name;
@@ -1907,10 +1913,10 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab(item.name)}
                 className={`relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer ${
-                  isActive ? "text-zinc-100" : "text-zinc-500"
+                  isActive ? "text-sky-300" : "text-slate-300"
                 }`}
               >
-                <Icon className="w-4 h-4" strokeWidth={1.7} />
+                <Icon className="w-4 h-4" strokeWidth={1.8} />
                 <span>{item.name}</span>
                 {item.badge && (
                   <span className="absolute -top-0.5 right-1 w-1.5 h-1.5 bg-amber-400 rounded-full" />
