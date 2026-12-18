@@ -435,11 +435,120 @@ async def history(city: str = Query(...), days: int = Query(30, ge=1, le=365)):
     return {"location": location, "history": data}
 
 
+ROLE_DISCLAIMERS = {
+    "General": None,
+    "Agriculture": (
+        "General weather guidance only. Plan irrigation, spraying, and field work alongside "
+        "local soil moisture measurements and crop-specific agronomic advice."
+    ),
+    "Marine & Coastal": (
+        "Informational coastal weather overview. Always verify official marine forecasts "
+        "and harbor advisories before departing."
+    ),
+    "Aviation": (
+        "Informational prototype only — do NOT use to replace official aviation weather systems, "
+        "METAR/TAF reports, or pre-flight operational briefings."
+    ),
+    "Smart City": (
+        "Risk indicators are derived from real-time meteorological telemetry. Confirm localized "
+        "waterlogging and flood zones with official municipal GIS and emergency feeds."
+    ),
+}
+
+
+def _normalize_role(role: str) -> str:
+    r = (role or "General").strip().lower()
+    if r.startswith("agri"):
+        return "Agriculture"
+    if r.startswith("marine") or r.startswith("coast"):
+        return "Marine & Coastal"
+    if r.startswith("avi"):
+        return "Aviation"
+    if "city" in r or "smart" in r:
+        return "Smart City"
+    return "General"
+
+
+def _build_role_fallback(role: str, city: str, weather_data: dict, extra_data: dict, language: str = "English") -> str:
+    curr = (weather_data or {}).get("current") or {}
+    hourly = (weather_data or {}).get("hourly") or {}
+    temp = curr.get("temperature_2m")
+    hum = curr.get("relative_humidity_2m")
+    wind = curr.get("wind_speed_10m")
+    probs = [p for p in (hourly.get("precipitation_probability") or [])[:12] if p is not None]
+    max_rain = max(probs) if probs else 0
+
+    if language in ("Kannada", "Hindi", "ಕನ್ನಡ", "हिंदी"):
+        return _build_remaining_day_briefing(
+            {
+                "city": city,
+                "temperature": temp,
+                "apparent_temperature": temp,
+                "condition": "Mixed conditions",
+                "humidity": f"{hum}%" if hum is not None else "--",
+                "wind": f"{wind} km/h" if wind is not None else "--",
+                "hourly": [{"temp_c": temp, "rain_prob": max_rain}],
+            },
+            language,
+        )
+
+    if role == "Agriculture":
+        soil_m = ((extra_data or {}).get("current") or {}).get("soil_moisture_0_to_1cm")
+        soil_note = f" Surface soil moisture reads around {soil_m} m³/m³." if soil_m is not None else ""
+        if max_rain >= 50:
+            return (
+                f"Rain is likely in {city} over the next 12 hours (peak {max_rain}%) with {temp}°C, "
+                f"{hum}% humidity, and {wind} km/h winds.{soil_note} Depending on crop and soil conditions, "
+                "outdoor field operations and irrigation may need to be planned around the rainfall."
+            )
+        return (
+            f"Conditions in {city} look generally calm for outdoor farm planning ({temp}°C, {hum}% humidity, "
+            f"{wind} km/h winds, rain chance up to {max_rain}%).{soil_note} Monitor local soil moisture before adjusting irrigation."
+        )
+
+    if role == "Marine & Coastal":
+        m_curr = (extra_data or {}).get("current") or {}
+        wave_h = m_curr.get("wave_height")
+        wave_note = (
+            f" Coastal wave height is near {wave_h} m."
+            if wave_h is not None
+            else " Wave height data is unavailable for this location."
+        )
+        return (
+            f"Marine & coastal outlook for {city}: winds at {wind} km/h and peak rain/shower chance {max_rain}% "
+            f"over the next 12 hours.{wave_note} Confirm official coastal advisories before boating or fishing."
+        )
+
+    if role == "Aviation":
+        av_curr = (extra_data or {}).get("current") or {}
+        vis_m = av_curr.get("visibility")
+        vis_km = f"{round(vis_m / 1000, 1)} km" if vis_m is not None else "unavailable"
+        cloud = av_curr.get("cloud_cover", curr.get("cloud_cover", "--"))
+        return (
+            f"Aviation overview for {city}: surface wind {wind} km/h, visibility {vis_km}, cloud cover {cloud}%, "
+            f"and peak precipitation chance {max_rain}% over the next 12 hours. "
+            "Informational prototype only — verify official METAR/TAF and pre-flight briefings before flying."
+        )
+
+    if role == "Smart City":
+        risk = "elevated" if max_rain >= 70 else "moderate" if max_rain >= 40 else "low"
+        return (
+            f"Smart City status for {city}: urban rainfall/waterlogging risk is {risk} over the next 12 hours "
+            f"(peak precipitation chance {max_rain}%, wind {wind} km/h, temp {temp}°C). "
+            "Monitor official municipal drainage and traffic feeds if heavy showers develop."
+        )
+
+    if max_rain >= 50:
+        return f"Rain is likely in {city} (peak {max_rain}% in the next 12 hours) at {temp}°C with {wind} km/h winds. Carry an umbrella if travelling."
+    return f"In {city}, expect {temp}°C with {wind} km/h winds and a {max_rain}% peak rain chance over the next 12 hours. Dress comfortably for your plans."
+
+
 @app.post("/chat-role")
 async def chat_role(request: ChatRequest):
     query_text = (request.message or request.query or "").strip()
+    role = _normalize_role(request.role)
     if not query_text:
-        return {"error": "Please type a question about the weather."}
+        query_text = f"Provide a clear, practical {role} weather advisory based on current and upcoming conditions."
 
     city = request.city
     if not city:
@@ -473,30 +582,33 @@ async def chat_role(request: ChatRequest):
 
     extra_data = None
     try:
-        if request.role == "Aviation":
+        if role == "Aviation":
             extra_data = await get_aviation_data(location["lat"], location["lon"])
-        elif request.role == "Marine":
+        elif role == "Marine & Coastal":
             extra_data = await get_marine_data(location["lat"], location["lon"])
-        elif request.role == "Agriculture":
+        elif role == "Agriculture":
             extra_data = await get_agriculture_data(location["lat"], location["lon"])
     except Exception:
         extra_data = None
 
+    source = "groq"
     try:
         reply = await asyncio.to_thread(
             explain_weather,
             query_text,
             weather_data,
-            request.role,
+            role,
             extra_data,
-            request.language,
+            LANGUAGE_MAP.get(request.language, "English"),
             aqi_current,
         )
-    except Exception:
-        reply = "I have the weather data but couldn't generate an explanation right now. Please try again."
+    except Exception as e:
+        print(f"[ChatRole] Falling back for role '{role}': {e}")
+        source = "fallback"
+        reply = _build_role_fallback(role, location["name"], weather_data, extra_data, request.language)
 
     try:
-        alerts = generate_alerts(weather_data, request.role, aqi_data=aqi_current)
+        alerts = generate_alerts(weather_data, role, aqi_data=aqi_current)
     except Exception:
         alerts = []
 
@@ -505,6 +617,9 @@ async def chat_role(request: ChatRequest):
         "location": location,
         "raw_weather": weather_data,
         "aqi": aqi_current,
-        "role": request.role,
+        "extra_data": extra_data,
+        "role": role,
         "alerts": alerts,
+        "disclaimer": ROLE_DISCLAIMERS.get(role),
+        "source": source,
     }

@@ -28,6 +28,7 @@ import {
   Leaf,
   ArrowUpRight,
   Languages,
+  Layers,
 } from "lucide-react";
 import RainMap from "./RainMap";
 import WeatherMap from "./WeatherMap";
@@ -35,6 +36,7 @@ import WeatherChart from "./WeatherChart";
 import HistoryChart from "./HistoryChart";
 import HourlyForecastStrip from "./HourlyForecastStrip";
 import LocationsView from "./LocationsView";
+import AdvisoriesView from "./AdvisoriesView";
 import { WeatherIcon, MoonPhaseGlyph } from "./WeatherIcon";
 import { selectHeroScene, windDirectionDegrees, buildHeroBadgeLabel } from "./heroScenes";
 import { API_BASE_URL } from "./config";
@@ -995,6 +997,7 @@ export default function App() {
 
   const navItems = [
     { name: "Weather", icon: Cloud },
+    { name: "Advisories", icon: Layers },
     { name: "Maps", icon: Compass },
     { name: "Alerts", icon: Bell, badge: activeAlerts.length || null },
     { name: "Insights", icon: BarChart2 },
@@ -1171,7 +1174,7 @@ export default function App() {
                   key={item.name}
                   type="button"
                   onClick={() => setActiveTab(item.name)}
-                  className={`relative inline-flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2.5 rounded-xl text-[12.5px] xl:text-[13.5px] border transition-all cursor-pointer whitespace-nowrap ${isActive
+                  className={`relative inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-2.5 rounded-xl text-[12px] xl:text-[13px] border transition-all cursor-pointer whitespace-nowrap ${isActive
                       ? "bg-white/[0.15] border-white/[0.28] text-white font-semibold shadow-sm"
                       : "bg-white/[0.03] border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.1] hover:border-white/[0.18] font-medium"
                     }`}
@@ -1308,6 +1311,16 @@ export default function App() {
               <div className="w-5 h-5 border-[1.5px] border-zinc-400 border-t-transparent rounded-full animate-spin" />
               <p className="text-zinc-500 text-xs">Loading forecast...</p>
             </div>
+          )}
+
+          {/* ─── ADVISORIES TAB (ROLE-BASED WEATHER INTELLIGENCE ENGINE) ─── */}
+          {activeTab === "Advisories" && (
+            <AdvisoriesView
+              weatherData={weatherData}
+              unit={unit}
+              language={language}
+              activeAlerts={activeAlerts}
+            />
           )}
 
           {/* ─── INSIGHTS TAB ─── */}

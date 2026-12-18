@@ -81,11 +81,36 @@ Query: "{user_query}"
 
 
 ROLE_INSTRUCTIONS = {
-    "General": "Answer in plain, everyday language suitable for daily life decisions (umbrella, clothing, travel).",
-    "Agriculture": "Answer as an agricultural advisory. Focus on soil moisture, precipitation, evapotranspiration and irrigation/sowing/harvest implications.",
-    "Marine": "Answer as a marine/coastal advisory. Focus on wave height, wave period, wind, and safety for boats/fishing operations.",
-    "Aviation": "Answer as an aviation weather briefing. Focus on wind speed/direction at altitude, visibility, and cloud cover relevant to flight conditions.",
-    "Smart City": "Answer as a smart-city operations advisory. Focus on rainfall accumulation, flooding risk, and infrastructure/traffic implications.",
+    "General": (
+        "You are speaking to a General User. Focus on temperature, rain, wind, forecast, "
+        "and everyday travel/weather precautions (e.g., umbrella, clothing, commute)."
+    ),
+    "Agriculture": (
+        "You are speaking in Agriculture Mode. Focus on rainfall, temperature, humidity, wind, "
+        "soil moisture/temperature/evapotranspiration if present, weather suitability for outdoor farm activities, "
+        "irrigation considerations, and general crop-weather considerations. "
+        "Avoid giving overly specific or unsafe agronomic prescriptions without local soil/crop data."
+    ),
+    "Marine": (
+        "You are speaking in Marine & Coastal Mode. Focus on wind, storms, coastal weather, "
+        "wave height/period/direction if provided, visibility, and severe weather safety. "
+        "If wave data is unavailable (e.g. inland city), state that clearly rather than guessing."
+    ),
+    "Marine & Coastal": (
+        "You are speaking in Marine & Coastal Mode. Focus on wind, storms, coastal weather, "
+        "wave height/period/direction if provided, visibility, and severe weather safety. "
+        "If wave data is unavailable (e.g. inland city), state that clearly rather than guessing."
+    ),
+    "Aviation": (
+        "You are speaking in Aviation Mode. Focus on wind speed/direction (surface and altitude if present), "
+        "visibility, precipitation, cloud cover, thunderstorms, and severe weather. "
+        "Include a clear, concise reminder that this is an informational prototype and does not replace official aviation weather briefings (METAR/TAF)."
+    ),
+    "Smart City": (
+        "You are speaking in Smart City Mode. Focus on rainfall, heavy rainfall risk, "
+        "weather-related urban disruption, potential waterlogging/flood risk (without inventing unverified street names), "
+        "weather alerts, and infrastructure/commute monitoring."
+    ),
 }
 
 LANGUAGE_NAMES = {
