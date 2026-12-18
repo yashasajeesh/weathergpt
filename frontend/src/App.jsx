@@ -1137,65 +1137,96 @@ export default function App() {
             </form>
           )}
 
-          {/* Language Switcher right next to Search Bar */}
-          <div
-            className="hidden sm:flex items-center h-12 rounded-xl bg-white/[0.06] border border-white/[0.14] p-1 gap-0.5 shrink-0"
-            role="group"
-            aria-label="Briefing language"
-          >
-            <Languages className="w-3.5 h-3.5 text-slate-300 mx-1.5 shrink-0" strokeWidth={1.85} />
-            {LANGUAGE_OPTIONS.map((opt) => {
-              const active = language === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleSetLanguage(opt.id)}
-                  title={`Briefing & Assistant in ${opt.label}`}
-                  className={`h-full px-2.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? "bg-white text-slate-950 font-semibold shadow-sm"
-                      : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
-                  }`}
-                >
-                  {opt.short}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Individual Standalone Feature Nav Buttons (Desktop) */}
-          <nav className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.name;
-              return (
-                <button
-                  key={item.name}
-                  type="button"
-                  onClick={() => setActiveTab(item.name)}
-                  className={`relative inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-2.5 rounded-xl text-[12px] xl:text-[13px] border transition-all cursor-pointer whitespace-nowrap ${isActive
-                      ? "bg-white/[0.15] border-white/[0.28] text-white font-semibold shadow-sm"
-                      : "bg-white/[0.03] border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.1] hover:border-white/[0.18] font-medium"
+          {/* Language Switcher (shown right next to Search Bar when city loaded) */}
+          {weatherData && (
+            <div
+              className="hidden sm:flex items-center h-12 rounded-xl bg-white/[0.06] border border-white/[0.14] p-1 gap-0.5 shrink-0"
+              role="group"
+              aria-label="Briefing language"
+            >
+              <Languages className="w-3.5 h-3.5 text-slate-300 mx-1.5 shrink-0" strokeWidth={1.85} />
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const active = language === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSetLanguage(opt.id)}
+                    title={`Briefing & Assistant in ${opt.label}`}
+                    className={`h-full px-2.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? "bg-white text-slate-950 font-semibold shadow-sm"
+                        : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
                     }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${isActive ? "text-sky-300" : "text-slate-300"}`}
-                    strokeWidth={isActive ? 2.1 : 1.8}
-                  />
-                  <span>{item.name}</span>
-                  {item.badge && (
-                    <span className="ml-0.5 text-[10.5px] font-bold tabular-nums text-amber-200 bg-amber-400/25 border border-amber-300/40 px-1.5 py-0.5 leading-none rounded-full">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+                  >
+                    {opt.short}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Individual Standalone Feature Nav Buttons (Desktop, shown after a city is loaded) */}
+          {weatherData && (
+            <nav className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.name;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    onClick={() => setActiveTab(item.name)}
+                    className={`relative inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-2.5 rounded-xl text-[12px] xl:text-[13px] border transition-all cursor-pointer whitespace-nowrap ${isActive
+                        ? "bg-white/[0.15] border-white/[0.28] text-white font-semibold shadow-sm"
+                        : "bg-white/[0.03] border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.1] hover:border-white/[0.18] font-medium"
+                      }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${isActive ? "text-sky-300" : "text-slate-300"}`}
+                      strokeWidth={isActive ? 2.1 : 1.8}
+                    />
+                    <span>{item.name}</span>
+                    {item.badge && (
+                      <span className="ml-0.5 text-[10.5px] font-bold tabular-nums text-amber-200 bg-amber-400/25 border border-amber-300/40 px-1.5 py-0.5 leading-none rounded-full">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Right Utilities */}
           <div className="flex items-center gap-2.5 shrink-0">
+            {!weatherData && (
+              <div
+                className="flex items-center h-11 rounded-xl bg-white/[0.06] border border-white/[0.14] p-1 gap-0.5 shrink-0"
+                role="group"
+                aria-label="Briefing language"
+              >
+                <Languages className="w-3.5 h-3.5 text-slate-300 mx-1.5 shrink-0" strokeWidth={1.85} />
+                {LANGUAGE_OPTIONS.map((opt) => {
+                  const active = language === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSetLanguage(opt.id)}
+                      title={`Briefing & Assistant in ${opt.label}`}
+                      className={`h-full px-2.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? "bg-white text-slate-950 font-semibold shadow-sm"
+                          : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      {opt.short}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setIsChatOpen(true)}
@@ -1203,26 +1234,28 @@ export default function App() {
               aria-label="Open assistant"
             >
               <MessageSquare className="w-4 h-4 text-sky-300" strokeWidth={1.9} />
-              <span className="hidden xl:inline">Assistant</span>
+              <span className={weatherData ? "hidden xl:inline" : "inline"}>Assistant</span>
             </button>
-            <div className="flex h-11 items-center bg-white/[0.06] border border-white/[0.14] rounded-xl p-1 text-xs font-medium tabular-nums">
-              <button
-                type="button"
-                onClick={() => handleSetUnit("C")}
-                className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${unit === "C" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
-                  }`}
-              >
-                °C
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetUnit("F")}
-                className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${unit === "F" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
-                  }`}
-              >
-                °F
-              </button>
-            </div>
+            {weatherData && (
+              <div className="flex h-11 items-center bg-white/[0.06] border border-white/[0.14] rounded-xl p-1 text-xs font-medium tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => handleSetUnit("C")}
+                  className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${unit === "C" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
+                    }`}
+                >
+                  °C
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetUnit("F")}
+                  className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${unit === "F" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
+                    }`}
+                >
+                  °F
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
