@@ -90,9 +90,104 @@ class ChatRequest(BaseModel):
     language: str = "English"
 
 
-def _build_local_advice(ctx: dict, user_msg: str = "") -> str:
+LANGUAGE_MAP = {
+    "English": "English",
+    "en": "English",
+    "ಕನ್ನಡ": "Kannada",
+    "Kannada": "Kannada",
+    "kn": "Kannada",
+    "हिंदी": "Hindi",
+    "Hindi": "Hindi",
+    "hi": "Hindi",
+}
+
+
+def _build_remaining_day_briefing(ctx: dict, language: str = "English") -> str:
+    lang = LANGUAGE_MAP.get(language, "English")
+    city = (ctx or {}).get("city") or "your city"
+    cond = (ctx or {}).get("condition") or "mixed conditions"
+    temp = (ctx or {}).get("temperature")
+    feels = (ctx or {}).get("apparent_temperature")
+    humidity = (ctx or {}).get("humidity") or "--"
+    wind = (ctx or {}).get("wind") or "--"
+    aqi = (ctx or {}).get("aqi")
+    uv = (ctx or {}).get("uv_index")
+    hourly = (ctx or {}).get("hourly") or []
+
+    next_temps = [h.get("temp_c") for h in hourly[:12] if h.get("temp_c") is not None]
+    high_next = max(next_temps) if next_temps else temp
+    low_next = min(next_temps) if next_temps else temp
+    max_rain = max([h.get("rain_prob", 0) or 0 for h in hourly[:12]], default=0)
+
+    if lang == "Kannada":
+        parts = [f"{city} ನಲ್ಲಿ ಸದ್ಯ {temp}°C ({feels}°C ಅನುಭವ) ಮತ್ತು {cond} ಹವಾಮಾನವಿದೆ."]
+        if high_next is not None and low_next is not None:
+            parts.append(f"ಉಳಿದ ದಿನದಲ್ಲಿ ತಾಪಮಾನ {low_next}°C ಯಿಂದ {high_next}°C ನಡುವೆ ಇರಲಿದೆ.")
+        parts.append(f"ತೇವಾಂಶ {humidity} ಮತ್ತು ಗಾಳಿ {wind} ವೇಗದಲ್ಲಿ ಬೀಸುತ್ತಿದೆ.")
+        if max_rain >= 40:
+            parts.append(f"ಮುಂದಿನ 12 ಗಂಟೆಗಳಲ್ಲಿ ಮಳೆ ಸಾಧ್ಯತೆ {max_rain}% — ಛತ್ರಿ ತೆಗೆದುಕೊಂಡು ಹೋಗಿ.")
+        else:
+            parts.append("ಸದ್ಯಕ್ಕೆ ಭಾರಿ ಮಳೆಯ ಸಾಧ್ಯತೆ ಕಡಿಮೆ.")
+        if aqi is not None and aqi > 100:
+            parts.append(f"ಗಾಳಿಯ ಗುಣಮಟ್ಟ {aqi} AQI — ಹೊರಗೆ ಹೆಚ್ಚು ಶ್ರಮದ ಕೆಲಸ ತಪ್ಪಿಸಿ.")
+        elif uv is not None and uv >= 6:
+            parts.append(f"UV ಸೂಚ್ಯಂಕ {uv} — ಸನ್‌ಸ್ಕ್ರೀನ್ ಬಳಸಿ.")
+        elif temp is not None and temp >= 32:
+            parts.append("ಹಗುರವಾದ ಬಟ್ಟೆ ಧರಿಸಿ ಮತ್ತು ಹೆಚ್ಚು ನೀರು ಕುಡಿಯಿರಿ.")
+        elif temp is not None and temp <= 15:
+            parts.append("ಬೆಚ್ಚಗಿನ ಜಾಕೆಟ್ ಅಥವಾ ಪದರಗಳ ಬಟ್ಟೆ ಧರಿಸಿ.")
+        else:
+            parts.append("ದಿನನಿತ್ಯದ ಓಡಾಟಕ್ಕೆ ಆರಾಮದಾಯಕ ಬಟ್ಟೆ ಸೂಕ್ತ.")
+        return " ".join(parts)
+
+    if lang == "Hindi":
+        parts = [f"{city} में अभी तापमान {temp}°C (महसूस {feels}°C) और मौसम {cond} है।"]
+        if high_next is not None and low_next is not None:
+            parts.append(f"शेष दिन तापमान {low_next}°C से {high_next}°C के बीच रहने की उम्मीद है।")
+        parts.append(f"नमी {humidity} और हवा की गति {wind} है।")
+        if max_rain >= 40:
+            parts.append(f"अगले 12 घंटों में बारिश की संभावना {max_rain}% तक है — छाता साथ रखें।")
+        else:
+            parts.append("फ़िलहाल भारी बारिश की संभावना कम है।")
+        if aqi is not None and aqi > 100:
+            parts.append(f"वायु गुणवत्ता {aqi} AQI है — बाहर ज़्यादा भारी व्यायाम से बचें।")
+        elif uv is not None and uv >= 6:
+            parts.append(f"UV इंडेक्स {uv} है — धूप में SPF 30+ सनस्क्रीन लगाएं।")
+        elif temp is not None and temp >= 32:
+            parts.append("हल्के सूती कपड़े पहनें और खूब पानी पिएं।")
+        elif temp is not None and temp <= 15:
+            parts.append("बाहर निकलते समय हल्की या गर्म जैकेट पहनें।")
+        else:
+            parts.append("आज के लिए आरामदायक हल्के कपड़े उपयुक्त रहेंगे।")
+        return " ".join(parts)
+
+    # English
+    parts = [f"{city} is currently {cond.lower()} at {temp}°C (feels like {feels}°C) with {humidity} humidity and {wind} winds."]
+    if high_next is not None and low_next is not None and high_next != low_next:
+        parts.append(f"Expect temperatures between {low_next}°C and {high_next}°C over the next 12 hours.")
+    if max_rain >= 40:
+        parts.append(f"Rain chance peaks at {max_rain}% — carry an umbrella.")
+    else:
+        parts.append(f"Rain chances stay low (peak {max_rain}%).")
+    if aqi is not None and aqi > 100:
+        parts.append(f"AQI is elevated at {aqi}; limit strenuous outdoor activity.")
+    elif uv is not None and uv >= 6:
+        parts.append(f"UV is {uv} — apply SPF 30+ sunscreen midday.")
+    elif temp is not None and temp >= 32:
+        parts.append("Wear breathable clothes and stay hydrated.")
+    elif temp is not None and temp <= 15:
+        parts.append("Keep a jacket handy, especially after dusk.")
+    else:
+        parts.append("Light, comfortable layers suit the rest of the day.")
+    return " ".join(parts)
+
+
+def _build_local_advice(ctx: dict, user_msg: str = "", language: str = "English") -> str:
     """Intent-aware fallback response when Groq is unavailable or unconfigured."""
+    lang = LANGUAGE_MAP.get(language, "English")
     q = (user_msg or "").strip().lower()
+    if lang in ("Kannada", "Hindi") or re.search(r"\b(briefing|remaining\s+day|rest\s+of\s+the\s+day|summary)\b", q):
+        return _build_remaining_day_briefing(ctx, lang)
     city = (ctx or {}).get("city") or "your location"
     cond = (ctx or {}).get("condition") or "mixed conditions"
     temp = (ctx or {}).get("temperature")
@@ -228,10 +323,12 @@ def read_root():
 @app.post("/chat")
 @app.post("/ask")
 async def chat_with_weathergpt(req: ChatRequest):
+    target_lang = LANGUAGE_MAP.get(req.language, "English")
     system_prompt = (
         "You are WeatherGPT, a friendly, sharp, concise weather assistant. "
+        f"Respond ENTIRELY in {target_lang}. Do not mix English words unless they are proper nouns (like city names) or standard units (°C, km/h, AQI, UV). "
         "Reply naturally and specifically to what the user just asked — if they just say hi, greet them briefly without dumping stats. "
-        "When they ask about weather, clothing, travel, running, rain, UV, AQI, or forecasts, answer using the provided telemetry context in 2–4 concise sentences with concrete numbers. "
+        "When asked for a briefing or about the remaining day, summarize how the rest of the day will unfold (temperature trend, rain chance), current conditions (humidity, wind, AQI, UV), and 1 practical suggestion in 2–4 concise sentences using concrete numbers. "
         "Do not use markdown headings or bullet lists."
     )
 
@@ -250,6 +347,10 @@ async def chat_with_weathergpt(req: ChatRequest):
     if ctx:
         hourly = (ctx.get("hourly") or [])[:12]
         max_rain = max([h.get("rain_prob", 0) or 0 for h in hourly], default=0)
+        hourly_summary = "; ".join(
+            f"{h.get('time')}: {h.get('temp_c')}°C {h.get('condition', '')} rain {h.get('rain_prob', 0)}%"
+            for h in hourly[:8]
+        )
         forecast = (ctx.get("forecast") or [])[:7]
         forecast_summary = "; ".join(
             f"{d.get('day')}: {d.get('max_c')}°/{d.get('min_c')}° {d.get('condition', '')} rain {d.get('rain_prob', 0)}%"
@@ -266,16 +367,17 @@ async def chat_with_weathergpt(req: ChatRequest):
             f"UV: {ctx.get('uv_index')} ({ctx.get('uv_label')}), "
             f"AQI: {ctx.get('aqi')} ({ctx.get('aqi_label')}), "
             f"Sunrise: {ctx.get('sunrise')}, Sunset: {ctx.get('sunset')}."
+            + (f"\nRemaining Day Hourly: {hourly_summary}." if hourly_summary else "")
             + (f"\n7-Day Forecast: {forecast_summary}." if forecast_summary else "")
         )
 
     msg = (req.message or req.query or "").strip()
     if not msg:
-        msg = "Give me a concise briefing of today's weather."
+        msg = "Give me a concise briefing of how the rest of the day will be, current conditions, and practical suggestions."
 
     if get_groq_client() is None:
-        fallback = _build_local_advice(ctx, msg)
-        return {"response": fallback, "reply": fallback, "answer": fallback, "source": "fallback"}
+        fallback = _build_local_advice(ctx, msg, target_lang)
+        return {"response": fallback, "reply": fallback, "answer": fallback, "source": "fallback", "language": target_lang}
 
     llm_messages = [{"role": "system", "content": system_prompt + context_str}]
     if req.history:
@@ -286,7 +388,7 @@ async def chat_with_weathergpt(req: ChatRequest):
 
     try:
         content, used_model = await asyncio.to_thread(
-            create_chat_completion, llm_messages, 0.7, 300
+            create_chat_completion, llm_messages, 0.65, 360
         )
         return {
             "response": content,
@@ -294,11 +396,12 @@ async def chat_with_weathergpt(req: ChatRequest):
             "answer": content,
             "model": used_model,
             "source": "groq",
+            "language": target_lang,
         }
     except Exception as e:
         print(f"[Chat] Falling back to local intent responder: {e}")
-        fallback = _build_local_advice(ctx, msg)
-        return {"response": fallback, "reply": fallback, "answer": fallback, "source": "fallback"}
+        fallback = _build_local_advice(ctx, msg, target_lang)
+        return {"response": fallback, "reply": fallback, "answer": fallback, "source": "fallback", "language": target_lang}
 
 
 @app.get("/weather")

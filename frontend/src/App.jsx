@@ -27,6 +27,7 @@ import {
   Sunset,
   Leaf,
   ArrowUpRight,
+  Languages,
 } from "lucide-react";
 import RainMap from "./RainMap";
 import WeatherMap from "./WeatherMap";
@@ -44,6 +45,12 @@ import {
   getUvAdvisory,
   getTimeOfDayTheme,
 } from "./sunMoonUtils";
+
+const LANGUAGE_OPTIONS = [
+  { id: "English", short: "EN", label: "English" },
+  { id: "ಕನ್ನಡ", short: "ಕನ್ನಡ", label: "Kannada" },
+  { id: "हिंदी", short: "हिंदी", label: "Hindi" },
+];
 
 const DEFAULT_LOCATIONS = ["London", "New York", "Tokyo", "Bengaluru", "Dubai", "Sydney"];
 const COMPASS_DIRS = [
@@ -335,26 +342,91 @@ function buildSmartChatReply(wData, query, unit) {
   return buildSmartBriefing(wData, unit);
 }
 
-function buildSmartBriefing(wData, unit) {
+function buildSmartBriefing(wData, unit, language = "English") {
   if (!wData) return "";
   const tempText = formatTemp(wData.temperature, unit);
   const feelsText = formatTemp(wData.apparent_temperature, unit);
-  const condLower = (wData.condition || "clear").toLowerCase();
-  const maxRain = Math.max(0, ...(wData.hourly || []).slice(0, 12).map((h) => h.rain_prob || 0));
+  const cond = wData.condition || "Clear";
+  const condLower = cond.toLowerCase();
+  const hourly = (wData.hourly || []).slice(0, 12);
+  const nextTemps = hourly.map((h) => h.temp_c).filter((v) => Number.isFinite(Number(v))).map(Number);
+  const highNext = nextTemps.length ? Math.max(...nextTemps) : wData.temperature;
+  const lowNext = nextTemps.length ? Math.min(...nextTemps) : wData.temperature;
+  const maxRain = Math.max(0, ...hourly.map((h) => h.rain_prob || 0));
 
-  let advice = "Light, comfortable clothing suits today's conditions.";
-  if (wData.temperature >= 33) {
-    advice = "Breathable fabrics and extra hydration recommended.";
-  } else if (wData.temperature <= 8) {
-    advice = "Dress in warm layers before heading out.";
-  } else if (wData.temperature <= 15) {
-    advice = "A light jacket is advisable, particularly after dusk.";
-  } else if (maxRain >= 50 || /rain|drizzle|shower|storm/.test(condLower)) {
-    advice = "Bring rain protection before stepping out.";
+  if (language === "ಕನ್ನಡ") {
+    const parts = [
+      `${wData.city} ನಲ್ಲಿ ಸದ್ಯ ${tempText} (${feelsText} ಅನುಭವ) ಮತ್ತು ${cond} ಹವಾಮಾನವಿದೆ.`,
+      `ಉಳಿದ ದಿನದಲ್ಲಿ ತಾಪಮಾನ ${formatTemp(lowNext, unit)} ಯಿಂದ ${formatTemp(highNext, unit)} ನಡುವೆ ಇರಲಿದೆ.`,
+      `ತೇವಾಂಶ ${wData.humidity} ಮತ್ತು ಗಾಳಿ ${wData.wind} ವೇಗದಲ್ಲಿ ಬೀಸುತ್ತಿದೆ.`,
+    ];
+    if (maxRain >= 40) {
+      parts.push(`ಮುಂದಿನ 12 ಗಂಟೆಗಳಲ್ಲಿ ಮಳೆ ಸಾಧ್ಯತೆ ${maxRain}% — ಛತ್ರಿ ತೆಗೆದುಕೊಂಡು ಹೋಗಿ.`);
+    } else {
+      parts.push("ಸದ್ಯಕ್ಕೆ ಭಾರಿ ಮಳೆಯ ಸಾಧ್ಯತೆ ಕಡಿಮೆ.");
+    }
+    if (wData.aqi !== null && wData.aqi > 100) {
+      parts.push(`ಗಾಳಿಯ ಗುಣಮಟ್ಟ ${wData.aqi} AQI — ಹೊರಗೆ ಹೆಚ್ಚು ಶ್ರಮದ ಕೆಲಸ ತಪ್ಪಿಸಿ.`);
+    } else if (wData.uv_index >= 6) {
+      parts.push(`UV ಸೂಚ್ಯಂಕ ${wData.uv_index} — ಸನ್‌ಸ್ಕ್ರೀನ್ ಬಳಸಿ.`);
+    } else if (wData.temperature >= 32) {
+      parts.push("ಹಗುರವಾದ ಬಟ್ಟೆ ಧರಿಸಿ ಮತ್ತು ಹೆಚ್ಚು ನೀರು ಕುಡಿಯಿರಿ.");
+    } else if (wData.temperature <= 15) {
+      parts.push("ಬೆಚ್ಚಗಿನ ಜಾಕೆಟ್ ಅಥವಾ ಪದರಗಳ ಬಟ್ಟೆ ಧರಿಸಿ.");
+    } else {
+      parts.push("ದಿನನಿತ್ಯದ ಓಡಾಟಕ್ಕೆ ಆರಾಮದಾಯಕ ಬಟ್ಟೆ ಸೂಕ್ತ.");
+    }
+    return parts.join(" ");
   }
 
-  const rainNote = maxRain >= 30 ? ` Precipitation chance peaks near ${maxRain}% over the next 12 hours.` : "";
-  return `${condLower.charAt(0).toUpperCase()}${condLower.slice(1)} in ${wData.city} at ${tempText}, feeling like ${feelsText} with ${wData.humidity} humidity and ${wData.wind} winds.${rainNote} ${advice}`;
+  if (language === "हिंदी") {
+    const parts = [
+      `${wData.city} में अभी तापमान ${tempText} (महसूस ${feelsText}) और मौसम ${cond} है।`,
+      `शेष दिन तापमान ${formatTemp(lowNext, unit)} से ${formatTemp(highNext, unit)} के बीच रहने की उम्मीद है।`,
+      `नमी ${wData.humidity} और हवा की गति ${wData.wind} है।`,
+    ];
+    if (maxRain >= 40) {
+      parts.push(`अगले 12 घंटों में बारिश की संभावना ${maxRain}% तक है — छाता साथ रखें।`);
+    } else {
+      parts.push("फ़िलहाल भारी बारिश की संभावना कम है।");
+    }
+    if (wData.aqi !== null && wData.aqi > 100) {
+      parts.push(`वायु गुणवत्ता ${wData.aqi} AQI है — बाहर ज़्यादा भारी व्यायाम से बचें।`);
+    } else if (wData.uv_index >= 6) {
+      parts.push(`UV इंडेक्स ${wData.uv_index} है — धूप में SPF 30+ सनस्क्रीन लगाएं।`);
+    } else if (wData.temperature >= 32) {
+      parts.push("हल्के सूती कपड़े पहनें और खूब पानी पिएं।");
+    } else if (wData.temperature <= 15) {
+      parts.push("बाहर निकलते समय हल्की या गर्म जैकेट पहनें।");
+    } else {
+      parts.push("आज के लिए आरामदायक हल्के कपड़े उपयुक्त रहेंगे।");
+    }
+    return parts.join(" ");
+  }
+
+  const parts = [
+    `${wData.city} is currently ${condLower} at ${tempText} (feels like ${feelsText}) with ${wData.humidity} humidity and ${wData.wind} winds.`,
+  ];
+  if (highNext !== lowNext) {
+    parts.push(`Expect ${formatTemp(lowNext, unit)} to ${formatTemp(highNext, unit)} over the rest of the day.`);
+  }
+  if (maxRain >= 40) {
+    parts.push(`Rain chance peaks near ${maxRain}% — keep an umbrella handy.`);
+  } else {
+    parts.push(`Rain chances remain low (${maxRain}% peak).`);
+  }
+  if (wData.aqi !== null && wData.aqi > 100) {
+    parts.push(`AQI is ${wData.aqi}; limit strenuous outdoor activity.`);
+  } else if (wData.uv_index >= 6) {
+    parts.push(`UV is ${wData.uv_index} — apply SPF 30+ sunscreen midday.`);
+  } else if (wData.temperature >= 33) {
+    parts.push("Breathable fabrics and extra hydration recommended.");
+  } else if (wData.temperature <= 15) {
+    parts.push("A light jacket is advisable, especially after dusk.");
+  } else {
+    parts.push("Light, comfortable clothing suits today's conditions.");
+  }
+  return parts.join(" ");
 }
 
 function computeActiveAlerts(weatherData) {
@@ -623,6 +695,14 @@ export default function App() {
       return "C";
     }
   });
+  const [language, setLanguage] = useState(() => {
+    try {
+      const saved = localStorage.getItem("weathergpt_language");
+      return LANGUAGE_OPTIONS.some((l) => l.id === saved) ? saved : "English";
+    } catch {
+      return "English";
+    }
+  });
 
   const [savedLocations, setSavedLocations] = useState(loadSavedLocations);
   const [newCityInput, setNewCityInput] = useState("");
@@ -687,18 +767,19 @@ export default function App() {
     return () => controller.abort();
   }, [activeTab]);
 
-  const fetchGroqSummary = useCallback(async (wData, currentUnit, reqId) => {
+  const fetchGroqSummary = useCallback(async (wData, currentUnit, reqId, lang = "English") => {
     setAiLoading(true);
-    const fallbackSummary = buildSmartBriefing(wData, currentUnit);
+    const fallbackSummary = buildSmartBriefing(wData, currentUnit, lang);
     try {
       const res = await fetch(`${API_BASE_URL}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: `Write a calm, concise 2-sentence weather briefing for ${wData.city}. Include what to wear and what to expect today.`,
+          message: `Give a concise 2–3 sentence briefing for ${wData.city} covering how the remaining day will unfold (temperature trend, rain chance), current conditions, and practical clothing or outdoor suggestions.`,
           weather_context: wData,
+          language: lang,
         }),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(7000),
       });
       if (reqId !== fetchIdRef.current) return;
       if (res.ok) {
@@ -717,6 +798,19 @@ export default function App() {
       }
     }
   }, []);
+
+  const handleSetLanguage = (nextLang) => {
+    setLanguage(nextLang);
+    try {
+      localStorage.setItem("weathergpt_language", nextLang);
+    } catch {
+      // Ignore storage errors
+    }
+    if (weatherData) {
+      const reqId = ++fetchIdRef.current;
+      void fetchGroqSummary(weatherData, unit, reqId, nextLang);
+    }
+  };
 
   const fetchWeather = useCallback(
     async (city, silent = false) => {
@@ -795,12 +889,12 @@ export default function App() {
         } catch {
           // Ignore storage quota errors
         }
-        void fetchGroqSummary(finalData, unit, reqId);
+        void fetchGroqSummary(finalData, unit, reqId, language);
       }
 
       setLoading(false);
     },
-    [fetchGroqSummary, unit]
+    [fetchGroqSummary, unit, language]
   );
 
   const didInitialRefresh = useRef(false);
@@ -869,6 +963,7 @@ export default function App() {
           message: content,
           weather_context: weatherData,
           history: priorHistory,
+          language,
         }),
         signal: AbortSignal.timeout(10000),
       });
@@ -883,7 +978,9 @@ export default function App() {
       throw new Error("Empty chat reply");
     } catch {
       const botReply = weatherData
-        ? buildSmartChatReply(weatherData, content, unit)
+        ? language === "English"
+          ? buildSmartChatReply(weatherData, content, unit)
+          : buildSmartBriefing(weatherData, unit, language)
         : "Search for a city first so I can give you specific advice.";
       setMessages((prev) => [...prev, { role: "assistant", content: botReply }]);
     } finally {
@@ -981,7 +1078,7 @@ export default function App() {
         className="relative z-20 w-full border-b border-white/[0.12] backdrop-blur-2xl shrink-0 transition-colors duration-500"
         style={{ background: theme.headerBg }}
       >
-        <div className="w-full px-4 md:px-6 lg:px-7 h-[82px] flex items-center justify-between gap-4 lg:gap-6">
+        <div className="w-full px-4 md:px-6 lg:px-7 h-[82px] flex items-center justify-between gap-2.5 xl:gap-4">
           {/* Brand */}
           <button
             type="button"
@@ -1037,8 +1134,35 @@ export default function App() {
             </form>
           )}
 
+          {/* Language Switcher right next to Search Bar */}
+          <div
+            className="hidden sm:flex items-center h-12 rounded-xl bg-white/[0.06] border border-white/[0.14] p-1 gap-0.5 shrink-0"
+            role="group"
+            aria-label="Briefing language"
+          >
+            <Languages className="w-3.5 h-3.5 text-slate-300 mx-1.5 shrink-0" strokeWidth={1.85} />
+            {LANGUAGE_OPTIONS.map((opt) => {
+              const active = language === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleSetLanguage(opt.id)}
+                  title={`Briefing & Assistant in ${opt.label}`}
+                  className={`h-full px-2.5 rounded-lg text-[11.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? "bg-white text-slate-950 font-semibold shadow-sm"
+                      : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
+                  }`}
+                >
+                  {opt.short}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Individual Standalone Feature Nav Buttons (Desktop) */}
-          <nav className="hidden lg:flex items-center gap-2 shrink-0">
+          <nav className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.name;
@@ -1047,7 +1171,7 @@ export default function App() {
                   key={item.name}
                   type="button"
                   onClick={() => setActiveTab(item.name)}
-                  className={`relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] border transition-all cursor-pointer whitespace-nowrap ${isActive
+                  className={`relative inline-flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2.5 rounded-xl text-[12.5px] xl:text-[13.5px] border transition-all cursor-pointer whitespace-nowrap ${isActive
                       ? "bg-white/[0.15] border-white/[0.28] text-white font-semibold shadow-sm"
                       : "bg-white/[0.03] border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.1] hover:border-white/[0.18] font-medium"
                     }`}
@@ -1908,7 +2032,7 @@ export default function App() {
                     <div className="flex items-center justify-between mb-2.5">
                       <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-300">
                         <Sparkles className="w-3.5 h-3.5" strokeWidth={1.85} />
-                        Briefing
+                        Briefing · {LANGUAGE_OPTIONS.find((l) => l.id === language)?.short || "EN"}
                       </span>
                       <button
                         type="button"
@@ -1926,7 +2050,7 @@ export default function App() {
                       </div>
                     ) : (
                       <p className="text-[12.5px] leading-relaxed text-slate-200">
-                        {aiSummary || buildSmartBriefing(weatherData, unit)}
+                        {aiSummary || buildSmartBriefing(weatherData, unit, language)}
                       </p>
                     )}
                   </div>
