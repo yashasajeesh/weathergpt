@@ -510,22 +510,6 @@ function computeActiveAlerts(weatherData) {
   return list;
 }
 
-function loadInitialWeather() {
-  try {
-    const lastCity = localStorage.getItem("weathergpt_last_city") || "Kannur";
-    const cacheKey = `weathergpt_cache_${lastCity.toLowerCase().trim()}`;
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) {
-      const normalized = normalizeWeatherData(JSON.parse(cached), lastCity);
-      if (normalized) return normalized;
-      localStorage.removeItem(cacheKey);
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return null;
-}
-
 function loadSavedLocations() {
   try {
     const raw = localStorage.getItem("weathergpt_saved_locations");
@@ -685,7 +669,7 @@ async function fetchDirectOpenMeteo(city) {
 export default function App() {
   const [activeTab, setActiveTab] = useState("Weather");
   const [searchInput, setSearchInput] = useState("");
-  const [weatherData, setWeatherData] = useState(loadInitialWeather);
+  const [weatherData, setWeatherData] = useState(null);
   const [aiSummary, setAiSummary] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -900,14 +884,6 @@ export default function App() {
     [fetchGroqSummary, unit, language]
   );
 
-  const didInitialRefresh = useRef(false);
-  useEffect(() => {
-    if (didInitialRefresh.current) return;
-    didInitialRefresh.current = true;
-    const lastCity = localStorage.getItem("weathergpt_last_city") || "Kannur";
-    void fetchWeather(lastCity, true);
-  }, [fetchWeather]);
-
   const activeAlerts = useMemo(() => computeActiveAlerts(weatherData), [weatherData]);
 
   const handleAddLocation = (e) => {
@@ -1091,6 +1067,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
+              fetchIdRef.current += 1;
               setWeatherData(null);
               setError(null);
               setSearchInput("");
