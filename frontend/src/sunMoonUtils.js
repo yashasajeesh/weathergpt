@@ -119,7 +119,7 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = nu
       : currentHour >= 5 && currentHour < 19;
   const cond = String(condition).toLowerCase();
 
-  // Morning (5 AM - 10 AM) — Crisp dawn slate with soft peach-champagne sunrise light & cool mist
+  // Morning (5 AM - 10 AM) — Luminous soft white-sunlight over warm charcoal matching hero-morning.jpg
   if (currentHour >= 5 && currentHour < 10) {
     const isWet = /rain|drizzle|shower/.test(cond);
     return {
@@ -127,18 +127,20 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = nu
       label: isWet ? "Rainy Morning" : "Morning",
       isDaytime: true,
       shellBg: isWet
-        ? "linear-gradient(155deg, #161c26 0%, #10141c 52%, #0b0e14 100%)"
-        : "linear-gradient(155deg, #191c26 0%, #12151e 50%, #0c0e14 100%)",
-      sidebarBg: "rgba(15, 18, 25, 0.9)",
-      headerBg: "rgba(18, 21, 29, 0.8)",
-      panelBg: isWet ? "rgba(18, 23, 33, 0.78)" : "rgba(21, 24, 33, 0.76)",
-      panelBorder: isWet ? "rgba(186, 216, 245, 0.14)" : "rgba(255, 224, 196, 0.14)",
+        ? "linear-gradient(150deg, #272522 0%, #1b1a1a 48%, #131315 100%)"
+        : "linear-gradient(150deg, #2c2620 0%, #1e1b19 46%, #141315 100%)",
+      sidebarBg: "rgba(24, 22, 20, 0.86)",
+      headerBg: isWet ? "rgba(27, 25, 23, 0.74)" : "rgba(30, 26, 22, 0.72)",
+      panelBg: isWet ? "rgba(29, 27, 25, 0.72)" : "rgba(32, 28, 25, 0.70)",
+      panelBorder: "rgba(255, 248, 236, 0.16)",
       atmosphere: isWet
-        ? "radial-gradient(ellipse 90% 80% at 86% 0%, rgba(251, 191, 146, 0.13), rgba(96, 165, 250, 0.12) 44%, transparent 80%)"
-        : "radial-gradient(ellipse 92% 82% at 86% 0%, rgba(253, 186, 136, 0.18), rgba(147, 197, 253, 0.11) 46%, transparent 82%)",
-      badgeClass: isWet
-        ? "bg-sky-400/15 text-sky-200 border-sky-300/30"
-        : "bg-orange-300/15 text-orange-100 border-orange-200/30",
+        ? "radial-gradient(ellipse 96% 86% at 88% 2%, rgba(255, 246, 228, 0.20), rgba(236, 218, 192, 0.10) 42%, rgba(255, 255, 255, 0.04) 70%, transparent 86%)"
+        : "radial-gradient(ellipse 96% 86% at 88% 2%, rgba(255, 248, 225, 0.26), rgba(253, 228, 178, 0.14) 40%, rgba(255, 255, 255, 0.06) 70%, transparent 88%)",
+      heroScrimRight:
+        "linear-gradient(to right, rgba(24, 21, 19, 0.88) 0%, rgba(24, 21, 19, 0.54) 42%, rgba(255, 248, 232, 0.06) 100%)",
+      heroScrimBottom:
+        "linear-gradient(to top, rgba(26, 23, 21, 0.96) 0%, rgba(26, 23, 21, 0) 56%, rgba(255, 250, 238, 0.08) 100%)",
+      badgeClass: "bg-white/14 text-amber-50 border-white/25",
     };
   }
 
@@ -193,20 +195,24 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = nu
     };
   }
 
-  // Daylight Peak (10 AM - 4 PM) — Clean airy slate with crisp sky-silver glow and subtle champagne warmth
+  // Daylight Peak (10 AM - 4 PM) — Luminous white/sunny light sheen over sunlit slate matching hero-day.jpg
   if (currentHour >= 10 && currentHour < 16) {
     return {
       period: "afternoon",
       label: "Daylight",
       isDaytime: true,
-      shellBg: "linear-gradient(155deg, #161d29 0%, #10151f 52%, #0b0e15 100%)",
-      sidebarBg: "rgba(15, 19, 27, 0.88)",
-      headerBg: "rgba(18, 23, 32, 0.78)",
-      panelBg: "rgba(20, 25, 36, 0.76)",
-      panelBorder: "rgba(226, 238, 255, 0.13)",
+      shellBg: "linear-gradient(150deg, #27303c 0%, #1a212b 48%, #11161d 100%)",
+      sidebarBg: "rgba(20, 26, 34, 0.86)",
+      headerBg: "rgba(24, 31, 40, 0.72)",
+      panelBg: "rgba(24, 30, 39, 0.70)",
+      panelBorder: "rgba(255, 255, 255, 0.17)",
       atmosphere:
-        "radial-gradient(ellipse 92% 82% at 84% 0%, rgba(186, 224, 255, 0.16), rgba(253, 224, 171, 0.08) 46%, transparent 80%)",
-      badgeClass: "bg-sky-300/15 text-sky-100 border-sky-200/30",
+        "radial-gradient(ellipse 96% 86% at 86% 2%, rgba(255, 255, 255, 0.24), rgba(224, 242, 254, 0.14) 40%, rgba(254, 245, 212, 0.08) 68%, transparent 86%)",
+      heroScrimRight:
+        "linear-gradient(to right, rgba(20, 26, 34, 0.86) 0%, rgba(20, 26, 34, 0.48) 44%, rgba(255, 255, 255, 0.08) 100%)",
+      heroScrimBottom:
+        "linear-gradient(to top, rgba(22, 28, 36, 0.96) 0%, rgba(22, 28, 36, 0) 56%, rgba(255, 255, 255, 0.08) 100%)",
+      badgeClass: "bg-white/14 text-slate-50 border-white/25",
     };
   }
 

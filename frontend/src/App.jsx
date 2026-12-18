@@ -1627,9 +1627,23 @@ export default function App() {
                           aria-hidden="true"
                           className="absolute inset-0 w-full h-full object-cover object-right-top pointer-events-none select-none transition-all duration-700"
                         />
-                        {/* Left-to-right & bottom dark scrims for invisible seamless blend into panel */}
-                        <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#0e1218]/92 via-[#0e1218]/65 to-transparent" />
-                        <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#0f131a] via-transparent to-[#0e1218]/25" />
+                        {/* Left-to-right & bottom scrims synced to active time-of-day theme */}
+                        <div
+                          className="absolute inset-0 pointer-events-none transition-all duration-700"
+                          style={{
+                            background:
+                              theme.heroScrimRight ||
+                              "linear-gradient(to right, rgba(14, 18, 24, 0.92) 0%, rgba(14, 18, 24, 0.62) 44%, transparent 100%)",
+                          }}
+                        />
+                        <div
+                          className="absolute inset-0 pointer-events-none transition-all duration-700"
+                          style={{
+                            background:
+                              theme.heroScrimBottom ||
+                              "linear-gradient(to top, #0f131a 0%, transparent 56%, rgba(14, 18, 24, 0.25) 100%)",
+                          }}
+                        />
 
                         <div className="relative z-10 p-6 md:p-8 pb-6 flex flex-col justify-between min-h-[300px]">
                           {/* Top Row: Location + Frosted Condition Pill */}
