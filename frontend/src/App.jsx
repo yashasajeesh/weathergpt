@@ -37,6 +37,7 @@ import HistoryChart from "./HistoryChart";
 import HourlyForecastStrip from "./HourlyForecastStrip";
 import LocationsView from "./LocationsView";
 import AdvisoriesView from "./AdvisoriesView";
+import HomeLanding from "./HomeLanding";
 import { WeatherIcon, MoonPhaseGlyph } from "./WeatherIcon";
 import { selectHeroScene, windDirectionDegrees, buildHeroBadgeLabel } from "./heroScenes";
 import { API_BASE_URL } from "./config";
@@ -1078,8 +1079,12 @@ export default function App() {
 
       {/* ─── FULL-WIDTH COMMAND TOP BAR ─── */}
       <header
-        className="relative z-20 w-full border-b border-white/[0.12] backdrop-blur-2xl shrink-0 transition-colors duration-500"
-        style={{ background: theme.headerBg }}
+        className={`relative z-20 w-full border-b backdrop-blur-xl shrink-0 transition-colors duration-500 ${
+          weatherData ? "border-white/[0.12]" : "border-white/[0.08]"
+        }`}
+        style={{
+          background: weatherData ? theme.headerBg : "rgba(5, 6, 10, 0.38)",
+        }}
       >
         <div className="w-full px-4 md:px-6 lg:px-7 h-[82px] flex items-center justify-between gap-2.5 xl:gap-4">
           {/* Brand */}
@@ -1284,59 +1289,19 @@ export default function App() {
 
           {/* INITIAL LANDING */}
           {!weatherData && !loading && activeTab === "Weather" && (
-            <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-6">
-              <div className="space-y-2">
-                <h1 className="text-2xl font-medium tracking-[-0.03em] text-zinc-100">
-                  Weather, stripped back.
-                </h1>
-                <p className="text-[13px] text-zinc-500 leading-relaxed">
-                  Real-time conditions, precipitation radar, and air quality for any city.
-                </p>
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void fetchWeather(searchInput);
-                }}
-                className="relative w-full"
-              >
-                <Search
-                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
-                  strokeWidth={1.7}
-                />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search a city, region, or airport..."
-                  className="w-full bg-[#101013] border border-white/[0.1] rounded-xl pl-10 pr-20 py-3 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/25 transition-colors"
-                  autoFocus
-                />
-                <button
-                  type="submit"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-zinc-100 hover:bg-white text-zinc-950 text-xs px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer"
-                >
-                  Search
-                </button>
-              </form>
-
-              <div className="flex flex-wrap gap-1.5 justify-center">
-                {savedLocations.map((loc) => (
-                  <button
-                    key={loc}
-                    type="button"
-                    onClick={() => {
-                      setSearchInput("");
-                      void fetchWeather(loc);
-                    }}
-                    className="text-xs text-zinc-400 hover:text-zinc-100 bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                  >
-                    {loc}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <HomeLanding
+              searchInput={searchInput}
+              setSearchInput={setSearchInput}
+              onSearchCity={(cityName, targetTab = "Weather") => {
+                setSearchInput("");
+                void fetchWeather(cityName).then(() => {
+                  if (targetTab && targetTab !== "Weather") setActiveTab(targetTab);
+                });
+              }}
+              onOpenAssistant={() => setIsChatOpen(true)}
+              language={language}
+              unit={unit}
+            />
           )}
 
           {loading && !weatherData && (
