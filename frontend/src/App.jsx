@@ -207,49 +207,49 @@ function normalizeWeatherData(data, fallbackCity = "") {
 
   const hourly = Array.isArray(data.hourly)
     ? data.hourly.map((item) => {
-        const tc =
-          item.temp_c !== undefined && item.temp_c !== null
-            ? Number(item.temp_c)
-            : Number.parseInt(item.temp, 10);
-        const validTemp = Number.isFinite(tc) ? Math.round(tc) : null;
-        const rainProb =
-          item.rain_prob !== undefined && item.rain_prob !== null
-            ? Number(item.rain_prob)
-            : Number.parseInt(item.rain, 10) || 0;
-        return {
-          ...item,
-          condition: conditionFromEmojiOrText(item.condition, item.icon),
-          is_day: item.is_day ?? isDay,
-          temp_c: validTemp,
-          temp: validTemp !== null ? `${validTemp}°` : "--",
-          rain_prob: rainProb,
-          rain: rainProb > 10 ? `${rainProb}%` : null,
-        };
-      })
+      const tc =
+        item.temp_c !== undefined && item.temp_c !== null
+          ? Number(item.temp_c)
+          : Number.parseInt(item.temp, 10);
+      const validTemp = Number.isFinite(tc) ? Math.round(tc) : null;
+      const rainProb =
+        item.rain_prob !== undefined && item.rain_prob !== null
+          ? Number(item.rain_prob)
+          : Number.parseInt(item.rain, 10) || 0;
+      return {
+        ...item,
+        condition: conditionFromEmojiOrText(item.condition, item.icon),
+        is_day: item.is_day ?? isDay,
+        temp_c: validTemp,
+        temp: validTemp !== null ? `${validTemp}°` : "--",
+        rain_prob: rainProb,
+        rain: rainProb > 10 ? `${rainProb}%` : null,
+      };
+    })
     : [];
 
   const forecast = Array.isArray(data.forecast)
     ? data.forecast.map((day) => {
-        let maxC = day.max_c;
-        let minC = day.min_c;
-        if ((maxC === undefined || maxC === null) && typeof day.temp === "string") {
-          const nums = day.temp.match(/-?\d+/g);
-          if (nums && nums.length >= 1) maxC = Number(nums[0]);
-          if (nums && nums.length >= 2) minC = Number(nums[1]);
-        }
-        const rainProb =
-          day.rain_prob !== undefined && day.rain_prob !== null
-            ? Number(day.rain_prob)
-            : Number.parseInt(day.rain, 10) || 0;
-        return {
-          ...day,
-          condition: conditionFromEmojiOrText(day.condition, day.icon),
-          max_c: Number.isFinite(Number(maxC)) ? Math.round(Number(maxC)) : null,
-          min_c: Number.isFinite(Number(minC)) ? Math.round(Number(minC)) : null,
-          rain_prob: rainProb,
-          rain: rainProb > 15 ? `${rainProb}%` : null,
-        };
-      })
+      let maxC = day.max_c;
+      let minC = day.min_c;
+      if ((maxC === undefined || maxC === null) && typeof day.temp === "string") {
+        const nums = day.temp.match(/-?\d+/g);
+        if (nums && nums.length >= 1) maxC = Number(nums[0]);
+        if (nums && nums.length >= 2) minC = Number(nums[1]);
+      }
+      const rainProb =
+        day.rain_prob !== undefined && day.rain_prob !== null
+          ? Number(day.rain_prob)
+          : Number.parseInt(day.rain, 10) || 0;
+      return {
+        ...day,
+        condition: conditionFromEmojiOrText(day.condition, day.icon),
+        max_c: Number.isFinite(Number(maxC)) ? Math.round(Number(maxC)) : null,
+        min_c: Number.isFinite(Number(minC)) ? Math.round(Number(minC)) : null,
+        rain_prob: rainProb,
+        rain: rainProb > 15 ? `${rainProb}%` : null,
+      };
+    })
     : [];
 
   return {
@@ -922,10 +922,10 @@ export default function App() {
 
   const chatPrompts = weatherData
     ? [
-        `What should I wear in ${weatherData.city}?`,
-        "Will it rain today?",
-        "Is air quality safe for a run?",
-      ]
+      `What should I wear in ${weatherData.city}?`,
+      "Will it rain today?",
+      "Is air quality safe for a run?",
+    ]
     : ["What can you help me with?"];
 
   const theme = useMemo(
@@ -1048,11 +1048,10 @@ export default function App() {
                   key={item.name}
                   type="button"
                   onClick={() => setActiveTab(item.name)}
-                  className={`relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] border transition-all cursor-pointer whitespace-nowrap ${
-                    isActive
+                  className={`relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] border transition-all cursor-pointer whitespace-nowrap ${isActive
                       ? "bg-white/[0.15] border-white/[0.28] text-white font-semibold shadow-sm"
                       : "bg-white/[0.03] border-white/[0.08] text-slate-200 hover:text-white hover:bg-white/[0.1] hover:border-white/[0.18] font-medium"
-                  }`}
+                    }`}
                 >
                   <Icon
                     className={`w-4 h-4 shrink-0 ${isActive ? "text-sky-300" : "text-slate-300"}`}
@@ -1084,18 +1083,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleSetUnit("C")}
-                className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${
-                  unit === "C" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
-                }`}
+                className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${unit === "C" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
+                  }`}
               >
                 °C
               </button>
               <button
                 type="button"
                 onClick={() => handleSetUnit("F")}
-                className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${
-                  unit === "F" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
-                }`}
+                className={`h-full px-3 rounded-lg cursor-pointer transition-colors ${unit === "F" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
+                  }`}
               >
                 °F
               </button>
@@ -1231,11 +1228,10 @@ export default function App() {
                                 </span>
                                 <div
                                   style={{ height: `${barPx}px` }}
-                                  className={`w-full max-w-[44px] rounded-t-md transition-colors ${
-                                    i === 0
+                                  className={`w-full max-w-[44px] rounded-t-md transition-colors ${i === 0
                                       ? "bg-zinc-200"
                                       : "bg-zinc-700/70 group-hover:bg-zinc-400/80"
-                                  }`}
+                                    }`}
                                 />
                                 <span className="text-[11px] text-zinc-500 mt-2.5">
                                   {item.day}
@@ -1309,11 +1305,10 @@ export default function App() {
                         setSearchInput("");
                         void fetchWeather(c);
                       }}
-                      className={`cursor-pointer border rounded-xl p-4 transition-colors group flex flex-col justify-between min-h-[88px] ${
-                        isCurrent
+                      className={`cursor-pointer border rounded-xl p-4 transition-colors group flex flex-col justify-between min-h-[88px] ${isCurrent
                           ? "bg-[#151519] border-white/[0.18]"
                           : "bg-[#101013] hover:bg-[#141418] border-white/[0.06]"
-                      }`}
+                        }`}
                     >
                       <div className="flex justify-between items-center gap-2">
                         <span className="font-medium text-sm text-zinc-100 truncate">{c}</span>
@@ -1460,18 +1455,16 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleSetUnit("C")}
-                      className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${
-                        unit === "C" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-400"
-                      }`}
+                      className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${unit === "C" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-400"
+                        }`}
                     >
                       °C
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSetUnit("F")}
-                      className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${
-                        unit === "F" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-400"
-                      }`}
+                      className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${unit === "F" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-400"
+                        }`}
                     >
                       °F
                     </button>
@@ -1484,28 +1477,26 @@ export default function App() {
                     <p className="text-xs text-zinc-500 mt-0.5 font-mono">{API_BASE_URL}</p>
                   </div>
                   <span
-                    className={`flex items-center gap-1.5 text-xs ${
-                      !backendStatus.checked
+                    className={`flex items-center gap-1.5 text-xs ${!backendStatus.checked
                         ? "text-zinc-500"
                         : backendStatus.online
-                        ? "text-emerald-400"
-                        : "text-amber-400"
-                    }`}
+                          ? "text-emerald-400"
+                          : "text-amber-400"
+                      }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        !backendStatus.checked
+                      className={`w-1.5 h-1.5 rounded-full ${!backendStatus.checked
                           ? "bg-zinc-500"
                           : backendStatus.online
-                          ? "bg-emerald-400"
-                          : "bg-amber-400"
-                      }`}
+                            ? "bg-emerald-400"
+                            : "bg-amber-400"
+                        }`}
                     />
                     {!backendStatus.checked
                       ? "Checking"
                       : backendStatus.online
-                      ? "Connected"
-                      : "Direct mode"}
+                        ? "Connected"
+                        : "Direct mode"}
                   </span>
                 </div>
 
@@ -1538,10 +1529,10 @@ export default function App() {
 
           {/* ─── MAIN WEATHER VIEW ─── */}
           {weatherData && activeTab === "Weather" && (
-            <div className="grid grid-cols-12 gap-5 lg:gap-6 items-start w-full">
+            <div className="grid grid-cols-12 gap-5 lg:gap-6 items-stretch w-full">
               {/* Left Primary Column */}
-              <section className="col-span-12 lg:col-span-8">
-                <div className="relative overflow-hidden panel rounded-2xl">
+              <section className="col-span-12 lg:col-span-8 flex flex-col">
+                <div className="relative overflow-hidden panel rounded-2xl flex-1 flex flex-col">
                   {/* ─── CINEMATIC HERO WITH BLENDED SKY BACKDROP ─── */}
                   {(() => {
                     const heroSrc = selectHeroScene({
@@ -1702,7 +1693,7 @@ export default function App() {
                     );
                   })()}
 
-                  <div className="relative z-10 px-6 md:px-8 pb-7 flex flex-col">
+                  <div className="relative z-10 px-6 md:px-8 pb-6 flex-1 flex flex-col justify-between">
 
                     {/* ─── HOURLY FORECAST CURVE ─── */}
                     <HourlyForecastStrip
@@ -1749,9 +1740,8 @@ export default function App() {
                               className="grid grid-cols-12 items-center gap-2 py-2.5 px-1.5 text-[13px] hover:bg-white/[0.04] rounded-lg transition-colors"
                             >
                               <span
-                                className={`col-span-3 sm:col-span-2 ${
-                                  day.active ? "text-white font-semibold" : "text-slate-200 font-medium"
-                                }`}
+                                className={`col-span-3 sm:col-span-2 ${day.active ? "text-white font-semibold" : "text-slate-200 font-medium"
+                                  }`}
                               >
                                 {day.sub || day.day}
                               </span>
@@ -1791,40 +1781,12 @@ export default function App() {
                         })}
                       </div>
                     </div>
-
-                    {/* ─── EDITORIAL SUMMARY NOTE ─── */}
-                    <div className="pt-6 border-t border-white/[0.1] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                      <div className="space-y-1.5 flex-1">
-                        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-300">
-                          <Sparkles className="w-3.5 h-3.5" strokeWidth={1.8} />
-                          Briefing
-                        </span>
-                        {aiLoading ? (
-                          <div className="flex items-center gap-2 text-xs text-slate-300 py-1">
-                            <span className="w-3 h-3 border border-sky-300 border-t-transparent rounded-full animate-spin" />
-                            <span>Preparing summary...</span>
-                          </div>
-                        ) : (
-                          <p className="text-[13.5px] leading-relaxed text-slate-200 max-w-4xl">
-                            {aiSummary || buildSmartBriefing(weatherData, unit)}
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setIsChatOpen(true)}
-                        className="text-xs font-medium text-sky-300 hover:text-sky-200 whitespace-nowrap flex items-center gap-1 pt-0.5 transition-colors cursor-pointer shrink-0"
-                      >
-                        Ask more
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
                   </div>
                 </div>
               </section>
 
               {/* Right Rail */}
-              <section className="col-span-12 lg:col-span-4 flex flex-col gap-4">
+              <section className="col-span-12 lg:col-span-4 flex flex-col gap-4 h-full">
                 <RainMap
                   lat={weatherData.lat}
                   lon={weatherData.lon}
@@ -1852,9 +1814,8 @@ export default function App() {
                           Sun & Moon
                         </span>
                         <span
-                          className={`text-[11px] font-medium ${
-                            isDay ? "text-amber-300" : "text-indigo-300"
-                          }`}
+                          className={`text-[11px] font-medium ${isDay ? "text-amber-300" : "text-indigo-300"
+                            }`}
                         >
                           {isDay ? "Daytime" : "Night"}
                         </span>
@@ -1993,6 +1954,36 @@ export default function App() {
                     );
                   })()}
                 </div>
+
+                {/* Briefing (placed below UV Index to align both columns evenly) */}
+                <div className="panel rounded-2xl p-4 flex-1 flex flex-col justify-between gap-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-300">
+                        <Sparkles className="w-3.5 h-3.5" strokeWidth={1.85} />
+                        Briefing
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsChatOpen(true)}
+                        className="text-[11px] font-medium text-sky-300 hover:text-sky-200 flex items-center gap-0.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        Ask more
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {aiLoading ? (
+                      <div className="flex items-center gap-2 text-xs text-slate-300 py-1">
+                        <span className="w-3 h-3 border border-sky-300 border-t-transparent rounded-full animate-spin" />
+                        <span>Preparing summary...</span>
+                      </div>
+                    ) : (
+                      <p className="text-[12.5px] leading-relaxed text-slate-200">
+                        {aiSummary || buildSmartBriefing(weatherData, unit)}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </section>
             </div>
           )}
@@ -2011,9 +2002,8 @@ export default function App() {
                 key={item.name}
                 type="button"
                 onClick={() => setActiveTab(item.name)}
-                className={`relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer ${
-                  isActive ? "text-sky-300" : "text-slate-300"
-                }`}
+                className={`relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer ${isActive ? "text-sky-300" : "text-slate-300"
+                  }`}
               >
                 <Icon className="w-4 h-4" strokeWidth={1.8} />
                 <span>{item.name}</span>
@@ -2082,11 +2072,10 @@ export default function App() {
                     className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`px-3.5 py-2.5 rounded-xl text-[13px] max-w-[85%] leading-relaxed ${
-                        m.role === "user"
+                      className={`px-3.5 py-2.5 rounded-xl text-[13px] max-w-[85%] leading-relaxed ${m.role === "user"
                           ? "bg-zinc-100 text-zinc-950 font-medium"
                           : "bg-white/[0.04] border border-white/[0.06] text-zinc-200"
-                      }`}
+                        }`}
                     >
                       {m.content}
                     </div>
