@@ -3,19 +3,17 @@
 
 @theme {
   --color-obsidian: #09090b;
-  --color-surface: #101013;
-  --color-surface-elevated: #16161a;
+  --color-surface: #12141a;
+  --color-surface-elevated: #1a1d26;
 }
 
 :root {
   --bg-obsidian: #09090b;
-  --surface: #101013;
-  --surface-hover: rgba(255, 255, 255, 0.03);
-  --hairline: rgba(255, 255, 255, 0.06);
-  --hairline-strong: rgba(255, 255, 255, 0.11);
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-tertiary: #71717a;
+  --panel-bg: rgba(18, 20, 26, 0.84);
+  --panel-border: rgba(255, 255, 255, 0.1);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-tertiary: #94a3b8;
 }
 
 * {
@@ -38,22 +36,25 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean keyless dark mode filter for OpenStreetMap raster tiles */
+/* Crisp keyless dark mode filter for OpenStreetMap raster tiles (good coastline & label readability) */
 .dark-osm-tiles {
-  filter: grayscale(100%) invert(100%) brightness(0.68) contrast(1.18);
+  filter: grayscale(85%) invert(100%) brightness(0.84) contrast(1.14) hue-rotate(195deg);
 }
 
-/* Subtle panel utility */
+/* Dynamic themed surface panel */
 .panel {
-  background: var(--surface);
-  border: 1px solid var(--hairline);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: background 0.5s ease, border-color 0.5s ease;
 }
 
 .glass {
-  background: rgba(16, 16, 19, 0.85);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--hairline);
+  border: 1px solid var(--panel-border);
 }
 
 @keyframes fadeIn {
@@ -77,57 +78,56 @@ body {
   display: none;
 }
 
-/* Quiet refined scrollbars */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 /* Leaflet obsidian theme */
 .leaflet-container {
-  background: #0b0b0e;
+  background: #0d1117;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .leaflet-control-zoom {
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
   border-radius: 10px !important;
   overflow: hidden;
   box-shadow: none !important;
 }
 
 .leaflet-control-zoom a {
-  background: rgba(16, 16, 19, 0.92) !important;
-  color: #e4e4e7 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(16, 18, 24, 0.92) !important;
+  color: #f1f5f9 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
   width: 30px !important;
   height: 30px !important;
   line-height: 29px !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background: rgba(39, 39, 42, 0.95) !important;
+  background: rgba(39, 44, 56, 0.96) !important;
   color: #ffffff !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(9, 9, 11, 0.72) !important;
-  color: #71717a !important;
+  background: rgba(9, 11, 16, 0.78) !important;
+  color: #94a3b8 !important;
   font-size: 9px !important;
   padding: 1px 6px !important;
   border-top-left-radius: 6px;
 }
 
 .leaflet-control-attribution a {
-  color: #a1a1aa !important;
+  color: #cbd5e1 !important;
 }

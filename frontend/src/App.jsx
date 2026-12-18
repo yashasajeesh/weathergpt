@@ -852,25 +852,75 @@ export default function App() {
       ]
     : ["What can you help me with?"];
 
+  const theme = useMemo(
+    () =>
+      getTimeOfDayTheme(
+        weatherData?.sunrise,
+        weatherData?.sunset,
+        weatherData?.time,
+        weatherData?.local_hour,
+        weatherData?.condition || "",
+        weatherData?.is_day ?? null
+      ),
+    [weatherData]
+  );
+
+  const locationDisplay = weatherData
+    ? weatherData.country && weatherData.country.toLowerCase() !== weatherData.city.toLowerCase()
+      ? `${weatherData.city}, ${weatherData.country}`
+      : weatherData.city
+    : "";
+
+  const aqiColorClass = (val) => {
+    if (val === null || val === undefined) return "text-slate-300";
+    if (val <= 50) return "text-emerald-400";
+    if (val <= 100) return "text-amber-300";
+    if (val <= 150) return "text-orange-400";
+    return "text-rose-400";
+  };
+
+  const uvColorClass = (val) => {
+    if (val <= 2) return "text-emerald-400";
+    if (val <= 5) return "text-amber-300";
+    if (val <= 7) return "text-orange-400";
+    return "text-rose-400";
+  };
+
   return (
-    <div className="flex flex-col md:flex-row h-screen w-full bg-[#09090b] text-zinc-100 overflow-hidden relative">
+    <div
+      className="flex flex-col md:flex-row h-screen w-full text-slate-50 overflow-hidden relative transition-colors duration-700"
+      style={{
+        background: theme.shellBg,
+        "--panel-bg": theme.panelBg,
+        "--panel-border": theme.panelBorder,
+      }}
+    >
+      {/* Ambient full-cockpit daylight/night atmosphere */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-700"
+        style={{ background: theme.atmosphere }}
+      />
+
       {/* ─── SIDEBAR ─── */}
-      <aside className="hidden md:flex w-[216px] flex-col justify-between p-4 border-r border-white/[0.06] bg-[#0b0b0d] shrink-0">
+      <aside
+        className="relative z-10 hidden md:flex w-[216px] flex-col justify-between p-4 border-r border-white/[0.1] backdrop-blur-xl shrink-0 transition-colors duration-500"
+        style={{ background: theme.sidebarBg }}
+      >
         <div className="space-y-8">
           <button
             type="button"
             onClick={() => setActiveTab("Weather")}
             className="flex items-center gap-2.5 px-2.5 pt-1.5 cursor-pointer group"
           >
-            <div className="w-6 h-6 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center">
+            <div className="w-6 h-6 rounded-md bg-white text-slate-950 flex items-center justify-center shadow-sm">
               <Cloud className="w-3.5 h-3.5" strokeWidth={2.2} />
             </div>
-            <span className="font-semibold text-[15px] tracking-[-0.02em] text-zinc-100">
+            <span className="font-semibold text-[15px] tracking-[-0.02em] text-white">
               WeatherGPT
             </span>
           </button>
 
-          <nav className="space-y-0.5">
+          <nav className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.name;
@@ -881,19 +931,22 @@ export default function App() {
                   onClick={() => setActiveTab(item.name)}
                   className={`relative w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-white/[0.06] text-zinc-100 font-medium"
-                      : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.03] font-normal"
+                      ? "bg-white/[0.1] text-white font-medium"
+                      : "text-slate-300/80 hover:text-white hover:bg-white/[0.06] font-normal"
                   }`}
                 >
                   {isActive && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-zinc-100" />
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-sky-300" />
                   )}
                   <div className="flex items-center gap-2.5 pl-1">
-                    <Icon className="w-4 h-4" strokeWidth={isActive ? 1.9 : 1.6} />
+                    <Icon
+                      className={`w-4 h-4 ${isActive ? "text-sky-300" : "text-slate-400"}`}
+                      strokeWidth={isActive ? 2 : 1.75}
+                    />
                     <span>{item.name}</span>
                   </div>
                   {item.badge && (
-                    <span className="text-[10px] font-medium tabular-nums text-amber-300 bg-amber-400/10 border border-amber-400/20 px-1.5 py-0.5 leading-none rounded-md">
+                    <span className="text-[10px] font-semibold tabular-nums text-amber-200 bg-amber-400/20 border border-amber-300/35 px-1.5 py-0.5 leading-none rounded-md">
                       {item.badge}
                     </span>
                   )}
@@ -906,20 +959,23 @@ export default function App() {
         <button
           type="button"
           onClick={() => setIsChatOpen(true)}
-          className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.07] text-zinc-200 text-xs font-medium border border-white/[0.07] transition-colors cursor-pointer"
+          className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] text-slate-100 text-xs font-medium border border-white/[0.12] transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2">
-            <MessageSquare className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.7} />
+            <MessageSquare className="w-3.5 h-3.5 text-sky-300" strokeWidth={1.8} />
             Ask Assistant
           </span>
-          <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500" />
+          <ArrowUpRight className="w-3.5 h-3.5 text-slate-300" />
         </button>
       </aside>
 
       {/* ─── MAIN COLUMN ─── */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-0">
         {/* Top Bar */}
-        <header className="h-14 flex items-center justify-between gap-3 px-4 md:px-7 border-b border-white/[0.06] bg-[#09090b]/90 backdrop-blur-md shrink-0">
+        <header
+          className="h-14 flex items-center justify-between gap-3 px-4 md:px-7 border-b border-white/[0.1] backdrop-blur-xl shrink-0 transition-colors duration-500"
+          style={{ background: theme.headerBg }}
+        >
           {weatherData ? (
             <form
               onSubmit={(e) => {
@@ -932,23 +988,23 @@ export default function App() {
               className="relative flex-1 max-w-xs"
             >
               <Search
-                className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
-                strokeWidth={1.8}
+                className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                strokeWidth={1.9}
               />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search city..."
-                className="w-full bg-white/[0.03] border border-white/[0.07] rounded-lg pl-8 pr-10 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/20 transition-colors"
+                className="w-full bg-white/[0.06] border border-white/[0.12] rounded-lg pl-8 pr-10 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-sky-300/50 transition-colors"
               />
-              <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 font-sans border border-white/[0.08] px-1 py-0.5 rounded leading-none">
+              <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-300 font-sans border border-white/[0.15] px-1 py-0.5 rounded leading-none">
                 ↵
               </kbd>
             </form>
           ) : (
             <div className="flex items-center gap-2 md:hidden">
-              <div className="w-5 h-5 rounded bg-zinc-100 text-zinc-950 flex items-center justify-center">
+              <div className="w-5 h-5 rounded bg-white text-slate-950 flex items-center justify-center">
                 <Cloud className="w-3 h-3" strokeWidth={2.2} />
               </div>
               <span className="font-semibold text-sm tracking-tight">WeatherGPT</span>
@@ -959,17 +1015,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsChatOpen(true)}
-              className="md:hidden p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-zinc-300 cursor-pointer"
+              className="md:hidden p-1.5 rounded-lg bg-white/[0.08] border border-white/[0.12] text-slate-100 cursor-pointer"
               aria-label="Open assistant"
             >
-              <MessageSquare className="w-4 h-4" strokeWidth={1.7} />
+              <MessageSquare className="w-4 h-4" strokeWidth={1.8} />
             </button>
-            <div className="flex bg-white/[0.03] border border-white/[0.07] rounded-lg p-0.5 text-[11px] font-medium tabular-nums">
+            <div className="flex bg-white/[0.06] border border-white/[0.12] rounded-lg p-0.5 text-[11px] font-medium tabular-nums">
               <button
                 type="button"
                 onClick={() => handleSetUnit("C")}
                 className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
-                  unit === "C" ? "bg-white/[0.1] text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+                  unit === "C" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
                 }`}
               >
                 °C
@@ -978,7 +1034,7 @@ export default function App() {
                 type="button"
                 onClick={() => handleSetUnit("F")}
                 className={`px-2 py-1 rounded-md cursor-pointer transition-colors ${
-                  unit === "F" ? "bg-white/[0.1] text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+                  unit === "F" ? "bg-white text-slate-950 font-semibold" : "text-slate-300 hover:text-white"
                 }`}
               >
                 °F
@@ -1421,260 +1477,248 @@ export default function App() {
             <div className="grid grid-cols-12 gap-5 items-start max-w-[1380px] mx-auto">
               {/* Left Primary Column */}
               <section className="col-span-12 lg:col-span-8">
-                {(() => {
-                  const theme = getTimeOfDayTheme(
-                    weatherData.sunrise,
-                    weatherData.sunset,
-                    weatherData.time,
-                    weatherData.local_hour,
-                    weatherData.condition
-                  );
+                <div className="relative overflow-hidden panel rounded-2xl">
+                  {/* Subtle layered daytime/night atmosphere inside hero card */}
+                  <div
+                    className="absolute inset-x-0 top-0 h-[360px] pointer-events-none opacity-80"
+                    style={{ background: theme.atmosphere }}
+                  />
 
-                  return (
-                    <div className="relative overflow-hidden panel rounded-2xl">
-                      {/* Quiet atmospheric gradient wash — no harsh cutout stock photos */}
-                      <div
-                        className="absolute inset-x-0 top-0 h-[340px] pointer-events-none"
-                        style={{ background: theme.atmosphere }}
-                      />
+                  <div className="relative z-10 p-6 md:p-8 flex flex-col">
+                    {/* ─── HERO ─── */}
+                    <div className="pb-7">
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("Locations")}
+                          className="inline-flex items-center gap-1.5 text-[17px] font-semibold tracking-[-0.015em] text-white hover:text-sky-200 transition-colors cursor-pointer"
+                        >
+                          <span>{locationDisplay}</span>
+                          <ChevronDown className="w-4 h-4 text-slate-300" />
+                        </button>
+                        <span
+                          className={`text-[10px] font-semibold tracking-[0.06em] uppercase px-2.5 py-1 rounded-full border ${theme.badgeClass}`}
+                        >
+                          {theme.label}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1 tabular-nums">{weatherData.time}</p>
 
-                      <div className="relative z-10 p-6 md:p-8 flex flex-col">
-                        {/* ─── HERO ─── */}
-                        <div className="pb-7">
-                          <div className="flex items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab("Locations")}
-                              className="inline-flex items-center gap-1.5 text-[15px] font-medium tracking-[-0.01em] text-zinc-100 hover:text-white transition-colors cursor-pointer"
-                            >
-                              <span>
-                                {weatherData.city}
-                                {weatherData.country ? `, ${weatherData.country}` : ""}
-                              </span>
-                              <ChevronDown className="w-3.5 h-3.5 text-zinc-500" />
-                            </button>
-                            <span className="text-[11px] text-zinc-400 tracking-[0.04em] uppercase">
-                              {theme.label}
-                            </span>
-                          </div>
-                          <p className="text-xs text-zinc-500 mt-1 tabular-nums">{weatherData.time}</p>
-
-                          <div className="mt-8 mb-8 flex items-center gap-6">
-                            <WeatherIcon
-                              condition={weatherData.condition}
-                              isDay={weatherData.is_day}
-                              className="w-12 h-12 shrink-0"
-                            />
-                            <div className="flex items-baseline gap-1">
-                              <span className="text-[64px] md:text-[76px] font-light leading-none tracking-[-0.045em] text-zinc-50 tabular-nums">
-                                {formatTemp(weatherData.temperature, unit, false)}
-                              </span>
-                              <span className="text-2xl font-light text-zinc-500 -translate-y-7">
-                                {unit}
-                              </span>
-                            </div>
-                            <div className="pl-2 border-l border-white/[0.08]">
-                              <p className="text-base font-medium text-zinc-100 tracking-[-0.01em]">
-                                {weatherData.condition}
-                              </p>
-                              <p className="text-xs text-zinc-500 mt-1 tabular-nums">
-                                Feels like {formatTemp(weatherData.apparent_temperature, unit, false)}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Crisp 5-metric telemetry rail */}
-                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-y-4 gap-x-3 pt-6 border-t border-white/[0.06]">
-                            {[
-                              { label: "Humidity", value: weatherData.humidity, icon: Droplets },
-                              { label: "Wind", value: weatherData.wind, icon: Wind },
-                              { label: "Pressure", value: weatherData.pressure, icon: Gauge },
-                              { label: "Visibility", value: weatherData.visibility, icon: Eye },
-                              {
-                                label: "UV Index",
-                                value: `${weatherData.uv_index} ${weatherData.uv_label}`,
-                                icon: Sun,
-                              },
-                            ].map((m) => {
-                              const MIcon = m.icon;
-                              return (
-                                <div key={m.label} className="space-y-1">
-                                  <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-zinc-500 font-medium">
-                                    <MIcon className="w-3 h-3 text-zinc-500" strokeWidth={1.7} />
-                                    {m.label}
-                                  </span>
-                                  <p className="text-[13px] font-medium text-zinc-200 tabular-nums">
-                                    {m.value}
-                                  </p>
-                                </div>
-                              );
-                            })}
-                          </div>
+                      <div className="mt-8 mb-8 flex items-center gap-6">
+                        <WeatherIcon
+                          condition={weatherData.condition}
+                          isDay={weatherData.is_day}
+                          className="w-14 h-14 shrink-0"
+                        />
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-[64px] md:text-[78px] font-light leading-none tracking-[-0.045em] text-white tabular-nums">
+                            {formatTemp(weatherData.temperature, unit, false)}
+                          </span>
+                          <span className="text-2xl font-light text-slate-300 -translate-y-7">
+                            °{unit}
+                          </span>
                         </div>
-
-                        {/* ─── HOURLY STRIP ─── */}
-                        <div className="py-6 border-t border-white/[0.06]">
-                          <div className="flex items-center justify-between mb-4">
-                            <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-                              <Clock className="w-3.5 h-3.5" strokeWidth={1.7} />
-                              Hourly
-                            </span>
-                            {(weatherData.hourly || []).length > 12 && (
-                              <button
-                                type="button"
-                                onClick={() => setShowFullHourly((prev) => !prev)}
-                                className="text-[11px] text-zinc-500 hover:text-zinc-200 flex items-center gap-0.5 transition-colors cursor-pointer"
-                              >
-                                {showFullHourly ? "12 hours" : "24 hours"}
-                                <ChevronRight
-                                  className={`w-3 h-3 transition-transform ${
-                                    showFullHourly ? "rotate-90" : ""
-                                  }`}
-                                />
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="flex items-stretch overflow-x-auto gap-1 scrollbar-none -mx-1 px-1">
-                            {displayedHourly.map((item, idx) => (
-                              <div
-                                key={`${item.time}-${idx}`}
-                                className={`flex flex-col items-center justify-between min-w-[58px] py-3 px-2 rounded-xl transition-colors shrink-0 ${
-                                  idx === 0
-                                    ? "bg-white/[0.05] border border-white/[0.07]"
-                                    : "hover:bg-white/[0.03] border border-transparent"
-                                }`}
-                              >
-                                <span
-                                  className={`text-[11px] tabular-nums whitespace-nowrap ${
-                                    idx === 0 ? "text-zinc-100 font-medium" : "text-zinc-500"
-                                  }`}
-                                >
-                                  {item.time}
-                                </span>
-                                <WeatherIcon
-                                  condition={item.condition}
-                                  isDay={item.is_day}
-                                  className="w-4 h-4 my-2.5"
-                                />
-                                <span className="text-[10px] tabular-nums h-3.5 text-sky-300/80">
-                                  {item.rain || ""}
-                                </span>
-                                <span className="text-[13px] font-medium text-zinc-200 tabular-nums mt-1">
-                                  {formatTemp(item.temp_c, unit, false)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* ─── 7-DAY FORECAST (Apple-Weather precision list with range bars) ─── */}
-                        <div className="py-6 border-t border-white/[0.06]">
-                          <div className="flex items-center justify-between mb-3">
-                            <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-                              <Calendar className="w-3.5 h-3.5" strokeWidth={1.7} />
-                              7-Day Forecast
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab("Insights")}
-                              className="text-[11px] text-zinc-500 hover:text-zinc-200 flex items-center gap-0.5 transition-colors cursor-pointer"
-                            >
-                              Trends
-                              <ChevronRight className="w-3 h-3" />
-                            </button>
-                          </div>
-
-                          <div className="divide-y divide-white/[0.04]">
-                            {(weatherData.forecast || []).map((day, idx) => {
-                              const leftPct = Number.isFinite(day.min_c)
-                                ? ((day.min_c - weekBounds.min) / weekBounds.span) * 100
-                                : 0;
-                              const rightPct = Number.isFinite(day.max_c)
-                                ? ((day.max_c - weekBounds.min) / weekBounds.span) * 100
-                                : 100;
-                              const widthPct = Math.max(8, rightPct - leftPct);
-
-                              return (
-                                <div
-                                  key={`${day.day}-${idx}`}
-                                  className="grid grid-cols-12 items-center gap-2 py-2.5 px-1 text-[13px] hover:bg-white/[0.02] rounded-lg transition-colors"
-                                >
-                                  <span
-                                    className={`col-span-3 sm:col-span-2 ${
-                                      day.active ? "text-zinc-100 font-medium" : "text-zinc-400"
-                                    }`}
-                                  >
-                                    {day.sub || day.day}
-                                  </span>
-
-                                  <div className="col-span-2 flex items-center gap-2">
-                                    <WeatherIcon
-                                      condition={day.condition}
-                                      isDay={1}
-                                      className="w-4 h-4 shrink-0"
-                                    />
-                                    {day.rain ? (
-                                      <span className="text-[11px] text-sky-300/80 tabular-nums">
-                                        {day.rain}
-                                      </span>
-                                    ) : null}
-                                  </div>
-
-                                  <div className="col-span-7 sm:col-span-8 flex items-center gap-3 tabular-nums">
-                                    <span className="w-8 text-right text-zinc-500 text-xs">
-                                      {formatTemp(day.min_c, unit, false)}
-                                    </span>
-                                    <div className="flex-1 h-1 rounded-full bg-white/[0.07] relative overflow-hidden">
-                                      <div
-                                        style={{
-                                          left: `${leftPct}%`,
-                                          width: `${widthPct}%`,
-                                        }}
-                                        className="absolute inset-y-0 rounded-full bg-gradient-to-r from-zinc-500 via-zinc-300 to-amber-200/90"
-                                      />
-                                    </div>
-                                    <span className="w-8 text-zinc-200 font-medium text-xs">
-                                      {formatTemp(day.max_c, unit, false)}
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* ─── EDITORIAL SUMMARY NOTE ─── */}
-                        <div className="pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                          <div className="space-y-1.5 flex-1">
-                            <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-500">
-                              <Sparkles className="w-3 h-3" strokeWidth={1.7} />
-                              Briefing
-                            </span>
-                            {aiLoading ? (
-                              <div className="flex items-center gap-2 text-xs text-zinc-500 py-1">
-                                <span className="w-3 h-3 border border-zinc-500 border-t-transparent rounded-full animate-spin" />
-                                <span>Preparing summary...</span>
-                              </div>
-                            ) : (
-                              <p className="text-[13px] leading-relaxed text-zinc-300 max-w-2xl">
-                                {aiSummary || buildSmartBriefing(weatherData, unit)}
-                              </p>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setIsChatOpen(true)}
-                            className="text-xs text-zinc-400 hover:text-zinc-100 whitespace-nowrap flex items-center gap-1 pt-0.5 transition-colors cursor-pointer shrink-0"
-                          >
-                            Ask more
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </button>
+                        <div className="pl-4 border-l border-white/[0.15]">
+                          <p className="text-lg font-medium text-white tracking-[-0.01em]">
+                            {weatherData.condition}
+                          </p>
+                          <p className="text-xs text-slate-300 mt-1 tabular-nums">
+                            Feels like {formatTemp(weatherData.apparent_temperature, unit, false)}
+                          </p>
                         </div>
                       </div>
+
+                      {/* Crisp high-contrast 5-metric telemetry rail */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-y-4 gap-x-3 pt-6 border-t border-white/[0.1]">
+                        {[
+                          { label: "Humidity", value: weatherData.humidity, icon: Droplets, tint: "text-sky-400" },
+                          { label: "Wind", value: weatherData.wind, icon: Wind, tint: "text-teal-300" },
+                          { label: "Pressure", value: weatherData.pressure, icon: Gauge, tint: "text-indigo-300" },
+                          { label: "Visibility", value: weatherData.visibility, icon: Eye, tint: "text-slate-200" },
+                          {
+                            label: "UV Index",
+                            value: `${weatherData.uv_index} ${weatherData.uv_label}`,
+                            icon: Sun,
+                            tint: uvColorClass(weatherData.uv_index),
+                          },
+                        ].map((m) => {
+                          const MIcon = m.icon;
+                          return (
+                            <div key={m.label} className="space-y-1">
+                              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
+                                <MIcon className={`w-3.5 h-3.5 ${m.tint}`} strokeWidth={1.85} />
+                                {m.label}
+                              </span>
+                              <p className="text-[14px] font-medium text-white tabular-nums">
+                                {m.value}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  );
-                })()}
+
+                    {/* ─── HOURLY STRIP ─── */}
+                    <div className="py-6 border-t border-white/[0.1]">
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
+                          <Clock className="w-3.5 h-3.5 text-sky-400" strokeWidth={1.85} />
+                          Hourly
+                        </span>
+                        {(weatherData.hourly || []).length > 12 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowFullHourly((prev) => !prev)}
+                            className="text-[11px] font-medium text-slate-300 hover:text-white flex items-center gap-0.5 transition-colors cursor-pointer"
+                          >
+                            {showFullHourly ? "12 hours" : "24 hours"}
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                showFullHourly ? "rotate-90" : ""
+                              }`}
+                            />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-stretch overflow-x-auto gap-1.5 scrollbar-none -mx-1 px-1">
+                        {displayedHourly.map((item, idx) => (
+                          <div
+                            key={`${item.time}-${idx}`}
+                            className={`flex flex-col items-center justify-between min-w-[60px] py-3 px-2 rounded-xl transition-colors shrink-0 ${
+                              idx === 0
+                                ? "bg-sky-400/[0.14] border border-sky-300/35"
+                                : "hover:bg-white/[0.06] border border-transparent"
+                            }`}
+                          >
+                            <span
+                              className={`text-[11px] tabular-nums whitespace-nowrap ${
+                                idx === 0 ? "text-sky-200 font-semibold" : "text-slate-300"
+                              }`}
+                            >
+                              {item.time}
+                            </span>
+                            <WeatherIcon
+                              condition={item.condition}
+                              isDay={item.is_day}
+                              className="w-4 h-4 my-2.5"
+                            />
+                            <span className="text-[10px] font-medium tabular-nums h-3.5 text-sky-300">
+                              {item.rain || ""}
+                            </span>
+                            <span className="text-[13px] font-semibold text-white tabular-nums mt-1">
+                              {formatTemp(item.temp_c, unit, false)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* ─── 7-DAY FORECAST ─── */}
+                    <div className="py-6 border-t border-white/[0.1]">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
+                          <Calendar className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.85} />
+                          7-Day Forecast
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("Insights")}
+                          className="text-[11px] font-medium text-slate-300 hover:text-white flex items-center gap-0.5 transition-colors cursor-pointer"
+                        >
+                          Trends
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="divide-y divide-white/[0.07]">
+                        {(weatherData.forecast || []).map((day, idx) => {
+                          const leftPct = Number.isFinite(day.min_c)
+                            ? ((day.min_c - weekBounds.min) / weekBounds.span) * 100
+                            : 0;
+                          const rightPct = Number.isFinite(day.max_c)
+                            ? ((day.max_c - weekBounds.min) / weekBounds.span) * 100
+                            : 100;
+                          const widthPct = Math.max(8, rightPct - leftPct);
+
+                          return (
+                            <div
+                              key={`${day.day}-${idx}`}
+                              className="grid grid-cols-12 items-center gap-2 py-2.5 px-1.5 text-[13px] hover:bg-white/[0.04] rounded-lg transition-colors"
+                            >
+                              <span
+                                className={`col-span-3 sm:col-span-2 ${
+                                  day.active ? "text-white font-semibold" : "text-slate-200 font-medium"
+                                }`}
+                              >
+                                {day.sub || day.day}
+                              </span>
+
+                              <div className="col-span-2 flex items-center gap-2">
+                                <WeatherIcon
+                                  condition={day.condition}
+                                  isDay={1}
+                                  className="w-4 h-4 shrink-0"
+                                />
+                                {day.rain ? (
+                                  <span className="text-[11px] font-medium text-sky-300 tabular-nums">
+                                    {day.rain}
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              <div className="col-span-7 sm:col-span-8 flex items-center gap-3 tabular-nums">
+                                <span className="w-8 text-right text-slate-300 text-xs font-medium">
+                                  {formatTemp(day.min_c, unit, false)}
+                                </span>
+                                <div className="flex-1 h-1.5 rounded-full bg-white/[0.1] relative overflow-hidden">
+                                  <div
+                                    style={{
+                                      left: `${leftPct}%`,
+                                      width: `${widthPct}%`,
+                                    }}
+                                    className="absolute inset-y-0 rounded-full bg-gradient-to-r from-sky-400 via-amber-200 to-amber-400"
+                                  />
+                                </div>
+                                <span className="w-8 text-white font-semibold text-xs">
+                                  {formatTemp(day.max_c, unit, false)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* ─── EDITORIAL SUMMARY NOTE ─── */}
+                    <div className="pt-6 border-t border-white/[0.1] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                      <div className="space-y-1.5 flex-1">
+                        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-amber-300">
+                          <Sparkles className="w-3.5 h-3.5" strokeWidth={1.8} />
+                          Briefing
+                        </span>
+                        {aiLoading ? (
+                          <div className="flex items-center gap-2 text-xs text-slate-300 py-1">
+                            <span className="w-3 h-3 border border-sky-300 border-t-transparent rounded-full animate-spin" />
+                            <span>Preparing summary...</span>
+                          </div>
+                        ) : (
+                          <p className="text-[13px] leading-relaxed text-slate-200 max-w-2xl">
+                            {aiSummary || buildSmartBriefing(weatherData, unit)}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsChatOpen(true)}
+                        className="text-xs font-medium text-sky-300 hover:text-sky-200 whitespace-nowrap flex items-center gap-1 pt-0.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        Ask more
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </section>
 
               {/* Right Rail */}
@@ -1701,12 +1745,16 @@ export default function App() {
                   return (
                     <div className="panel rounded-2xl p-4">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-                          <Sun className="w-3.5 h-3.5" strokeWidth={1.7} />
+                        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
+                          <Sun className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.85} />
                           Sun & Moon
                         </span>
-                        <span className="text-[11px] text-zinc-500">
-                          {isDay ? "Day" : "Night"}
+                        <span
+                          className={`text-[11px] font-medium ${
+                            isDay ? "text-amber-300" : "text-indigo-300"
+                          }`}
+                        >
+                          {isDay ? "Daytime" : "Night"}
                         </span>
                       </div>
 
@@ -1715,49 +1763,49 @@ export default function App() {
                           <path
                             d="M 30 85 A 70 70 0 0 1 170 85"
                             fill="none"
-                            stroke="rgba(255,255,255,0.08)"
-                            strokeWidth="1.5"
+                            stroke="rgba(255,255,255,0.14)"
+                            strokeWidth="2"
                             strokeDasharray="3 4"
                           />
                           <path
                             d="M 30 85 A 70 70 0 0 1 170 85"
                             fill="none"
-                            stroke={isDay ? "rgba(253,224,71,0.5)" : "rgba(161,161,170,0.22)"}
-                            strokeWidth="1.5"
+                            stroke={isDay ? "rgba(251,191,36,0.72)" : "rgba(165,180,252,0.35)"}
+                            strokeWidth="2"
                           />
                           <g transform={`translate(${sunX}, ${sunY})`}>
-                            <circle r="4.5" fill={isDay ? "#fde68a" : "#71717a"} />
+                            <circle r="5.5" fill={isDay ? "#fde047" : "#a5b4fc"} />
                             <circle
-                              r="9"
-                              fill={isDay ? "rgba(253,230,138,0.16)" : "rgba(113,113,122,0.12)"}
+                              r="11"
+                              fill={isDay ? "rgba(253,224,71,0.22)" : "rgba(165,180,252,0.16)"}
                             />
                           </g>
                         </svg>
                         <div className="absolute top-11 flex flex-col items-center pointer-events-none">
-                          <span className="text-xs font-medium text-zinc-200 tabular-nums">
+                          <span className="text-xs font-semibold text-white tabular-nums">
                             {daylight}
                           </span>
-                          <span className="text-[10px] text-zinc-500">Daylight</span>
+                          <span className="text-[10px] text-slate-300">Daylight</span>
                         </div>
                       </div>
 
-                      <div className="flex justify-between items-center pt-1 pb-3 border-b border-white/[0.06] text-xs tabular-nums">
+                      <div className="flex justify-between items-center pt-1 pb-3 border-b border-white/[0.1] text-xs tabular-nums">
                         <div className="flex items-center gap-1.5">
-                          <Sunrise className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.6} />
-                          <span className="text-zinc-200 font-medium">{weatherData.sunrise}</span>
+                          <Sunrise className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.8} />
+                          <span className="text-white font-medium">{weatherData.sunrise}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-zinc-200 font-medium">{weatherData.sunset}</span>
-                          <Sunset className="w-3.5 h-3.5 text-zinc-500" strokeWidth={1.6} />
+                          <span className="text-white font-medium">{weatherData.sunset}</span>
+                          <Sunset className="w-3.5 h-3.5 text-orange-300" strokeWidth={1.8} />
                         </div>
                       </div>
 
                       <div className="pt-3 flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2.5">
                           <MoonPhaseGlyph phase={moon.phase} size={18} />
-                          <span className="text-zinc-300">{moon.name}</span>
+                          <span className="text-slate-100 font-medium">{moon.name}</span>
                         </div>
-                        <span className="text-[11px] text-zinc-500 tabular-nums">
+                        <span className="text-[11px] text-slate-300 tabular-nums font-medium">
                           {moon.illum}%
                         </span>
                       </div>
@@ -1768,14 +1816,14 @@ export default function App() {
                 {/* Air Quality */}
                 <div className="panel rounded-2xl p-4">
                   <div className="flex justify-between items-center mb-3">
-                    <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-                      <Leaf className="w-3.5 h-3.5" strokeWidth={1.7} />
+                    <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
+                      <Leaf className="w-3.5 h-3.5 text-emerald-400" strokeWidth={1.85} />
                       Air Quality
                     </span>
                     <button
                       type="button"
                       onClick={() => setActiveTab("Alerts")}
-                      className="text-[11px] text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
+                      className="text-[11px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
                     >
                       Details
                     </button>
@@ -1786,19 +1834,21 @@ export default function App() {
                     return (
                       <>
                         <div className="flex items-baseline justify-between mb-1">
-                          <span className="text-2xl font-light tracking-[-0.03em] text-zinc-100 tabular-nums">
+                          <span className="text-2xl font-medium tracking-[-0.03em] text-white tabular-nums">
                             {hasAqi ? aqiVal : "—"}
                           </span>
-                          <span className="text-xs text-zinc-400">{weatherData.aqi_label}</span>
+                          <span className={`text-xs font-semibold ${aqiColorClass(aqiVal)}`}>
+                            {weatherData.aqi_label}
+                          </span>
                         </div>
-                        <p className="text-xs text-zinc-500 mb-3.5 leading-relaxed">
+                        <p className="text-xs text-slate-300 mb-3.5 leading-relaxed">
                           {getAqiAdvisory(aqiVal)}
                         </p>
-                        <div className="relative w-full h-1 rounded-full bg-gradient-to-r from-emerald-400/75 via-amber-300/75 via-orange-400/75 to-rose-500/75">
+                        <div className="relative w-full h-1.5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 via-orange-400 to-rose-500">
                           {hasAqi && (
                             <div
                               style={{ left: `${Math.min(98, Math.max(2, (aqiVal / 300) * 100))}%` }}
-                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-zinc-50 ring-2 ring-[#101013] pointer-events-none"
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white ring-2 ring-[#0f172a] pointer-events-none"
                             />
                           )}
                         </div>
@@ -1810,29 +1860,31 @@ export default function App() {
                 {/* UV Index */}
                 <div className="panel rounded-2xl p-4">
                   <div className="flex justify-between items-center mb-3">
-                    <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-                      <Sun className="w-3.5 h-3.5" strokeWidth={1.7} />
+                    <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
+                      <Sun className="w-3.5 h-3.5 text-amber-300" strokeWidth={1.85} />
                       UV Index
                     </span>
-                    <span className="text-[11px] text-zinc-500 tabular-nums">0–12+</span>
+                    <span className="text-[11px] text-slate-300 tabular-nums font-medium">0–12+</span>
                   </div>
                   {(() => {
                     const uvVal = typeof weatherData.uv_index === "number" ? weatherData.uv_index : 0;
                     return (
                       <>
                         <div className="flex items-baseline justify-between mb-1">
-                          <span className="text-2xl font-light tracking-[-0.03em] text-zinc-100 tabular-nums">
+                          <span className="text-2xl font-medium tracking-[-0.03em] text-white tabular-nums">
                             {uvVal}
                           </span>
-                          <span className="text-xs text-zinc-400">{weatherData.uv_label}</span>
+                          <span className={`text-xs font-semibold ${uvColorClass(uvVal)}`}>
+                            {weatherData.uv_label}
+                          </span>
                         </div>
-                        <p className="text-xs text-zinc-500 mb-3.5 leading-relaxed">
+                        <p className="text-xs text-slate-300 mb-3.5 leading-relaxed">
                           {getUvAdvisory(uvVal)}
                         </p>
-                        <div className="relative w-full h-1 rounded-full bg-gradient-to-r from-emerald-400/75 via-amber-300/75 to-rose-500/75">
+                        <div className="relative w-full h-1.5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-500">
                           <div
                             style={{ left: `${Math.min(98, Math.max(2, (uvVal / 12) * 100))}%` }}
-                            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-zinc-50 ring-2 ring-[#101013] pointer-events-none"
+                            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white ring-2 ring-[#0f172a] pointer-events-none"
                           />
                         </div>
                       </>

@@ -102,8 +102,8 @@ export function getUvAdvisory(uv) {
   return "Extreme exposure risk. Avoid midday sun.";
 }
 
-// 5. Restrained obsidian atmospheric tint derived from time of day & condition (no stock photo cutouts)
-export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = null, condition = "") {
+// 5. Dynamic dark-theme atmosphere tokens (brighter, warmer/airier vibes during daytime while staying dark-themed)
+export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = null, condition = "", isDayFlag = null) {
   let currentHour = new Date().getHours();
 
   if (typeof localHour === "number" && localHour >= 0 && localHour <= 23) {
@@ -113,59 +113,143 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = nu
     if (mins !== null) currentHour = Math.floor(mins / 60);
   }
 
+  const daytime =
+    isDayFlag === 1 || isDayFlag === 0
+      ? isDayFlag === 1
+      : currentHour >= 5 && currentHour < 19;
   const cond = String(condition).toLowerCase();
+
+  // Rain / Drizzle
+  if (/rain|drizzle|shower/.test(cond)) {
+    if (daytime) {
+      return {
+        period: "rain",
+        label: "Rainy Day",
+        isDaytime: true,
+        shellBg: "linear-gradient(160deg, #101b28 0%, #0d1520 55%, #0c121b 100%)",
+        sidebarBg: "rgba(12, 19, 29, 0.88)",
+        headerBg: "rgba(14, 23, 35, 0.78)",
+        panelBg: "rgba(20, 31, 46, 0.76)",
+        panelBorder: "rgba(148, 197, 255, 0.14)",
+        atmosphere:
+          "radial-gradient(ellipse 90% 80% at 80% 0%, rgba(56, 189, 248, 0.24), rgba(14, 116, 144, 0.10) 48%, transparent 80%)",
+        badgeClass: "bg-sky-400/15 text-sky-200 border-sky-400/30",
+      };
+    }
+    return {
+      period: "rain",
+      label: "Rainy Night",
+      isDaytime: false,
+      shellBg: "linear-gradient(160deg, #0b111a 0%, #080c12 100%)",
+      sidebarBg: "rgba(9, 13, 19, 0.92)",
+      headerBg: "rgba(10, 15, 22, 0.85)",
+      panelBg: "rgba(14, 20, 29, 0.86)",
+      panelBorder: "rgba(125, 175, 230, 0.12)",
+      atmosphere:
+        "radial-gradient(ellipse 85% 75% at 82% 0%, rgba(56, 130, 186, 0.20), rgba(30, 58, 92, 0.10) 48%, transparent 78%)",
+      badgeClass: "bg-sky-400/12 text-sky-300 border-sky-400/25",
+    };
+  }
+
+  // Storm
   if (/thunder|storm/.test(cond)) {
     return {
       period: "storm",
-      label: "Storm",
+      label: daytime ? "Stormy Day" : "Stormy Night",
+      isDaytime: daytime,
+      shellBg: daytime
+        ? "linear-gradient(160deg, #161824 0%, #10121b 60%, #0b0d14 100%)"
+        : "linear-gradient(160deg, #0e0f17 0%, #090a10 100%)",
+      sidebarBg: "rgba(13, 14, 22, 0.9)",
+      headerBg: "rgba(16, 17, 26, 0.82)",
+      panelBg: "rgba(22, 24, 35, 0.82)",
+      panelBorder: "rgba(196, 181, 253, 0.14)",
       atmosphere:
-        "radial-gradient(ellipse 80% 70% at 88% 8%, rgba(113, 113, 122, 0.22), rgba(56, 72, 102, 0.14) 45%, transparent 78%)",
+        "radial-gradient(ellipse 85% 75% at 82% 0%, rgba(167, 139, 250, 0.20), rgba(251, 191, 36, 0.08) 45%, transparent 78%)",
+      badgeClass: "bg-amber-400/15 text-amber-200 border-amber-400/30",
     };
   }
-  if (/rain|drizzle|shower/.test(cond)) {
-    return {
-      period: "rain",
-      label: "Precipitation",
-      atmosphere:
-        "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(56, 130, 186, 0.16), rgba(30, 58, 92, 0.1) 45%, transparent 78%)",
-    };
-  }
+
+  // Morning (5 AM - 10 AM) — Warm luminous sunlit dawn over dark slate
   if (currentHour >= 5 && currentHour < 10) {
     return {
       period: "morning",
       label: "Morning",
+      isDaytime: true,
+      shellBg: "linear-gradient(155deg, #1c1917 0%, #13161e 48%, #0e1218 100%)",
+      sidebarBg: "rgba(17, 16, 18, 0.86)",
+      headerBg: "rgba(22, 20, 21, 0.75)",
+      panelBg: "rgba(28, 28, 34, 0.72)",
+      panelBorder: "rgba(253, 212, 143, 0.15)",
       atmosphere:
-        "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(217, 155, 92, 0.16), rgba(146, 98, 60, 0.08) 45%, transparent 78%)",
+        "radial-gradient(ellipse 90% 80% at 84% 0%, rgba(251, 191, 36, 0.25), rgba(249, 115, 22, 0.10) 44%, transparent 78%)",
+      badgeClass: "bg-amber-400/15 text-amber-200 border-amber-400/30",
     };
   }
+
+  // Daylight Peak (10 AM - 4 PM) — Bright airy slate-cerulean dark vibe
   if (currentHour >= 10 && currentHour < 16) {
     return {
       period: "afternoon",
       label: "Daylight",
+      isDaytime: true,
+      shellBg: "linear-gradient(155deg, #122030 0%, #101925 50%, #0d141f 100%)",
+      sidebarBg: "rgba(13, 21, 31, 0.86)",
+      headerBg: "rgba(16, 26, 39, 0.76)",
+      panelBg: "rgba(23, 35, 51, 0.72)",
+      panelBorder: "rgba(186, 230, 253, 0.15)",
       atmosphere:
-        "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(125, 165, 204, 0.15), rgba(64, 92, 128, 0.07) 45%, transparent 78%)",
+        "radial-gradient(ellipse 92% 82% at 82% 0%, rgba(56, 189, 248, 0.26), rgba(253, 224, 71, 0.08) 46%, transparent 78%)",
+      badgeClass: "bg-sky-400/15 text-sky-200 border-sky-400/30",
     };
   }
+
+  // Golden Hour (4 PM - 7 PM) — Warm sunset amber-rose glow
   if (currentHour >= 16 && currentHour < 19) {
     return {
       period: "sunset",
       label: "Golden Hour",
+      isDaytime: true,
+      shellBg: "linear-gradient(155deg, #211618 0%, #15141c 52%, #0e1017 100%)",
+      sidebarBg: "rgba(18, 14, 18, 0.88)",
+      headerBg: "rgba(24, 17, 21, 0.78)",
+      panelBg: "rgba(30, 24, 30, 0.74)",
+      panelBorder: "rgba(253, 186, 116, 0.16)",
       atmosphere:
-        "radial-gradient(ellipse 80% 70% at 88% 8%, rgba(204, 118, 72, 0.18), rgba(120, 62, 74, 0.09) 45%, transparent 78%)",
+        "radial-gradient(ellipse 90% 80% at 84% 0%, rgba(251, 146, 60, 0.27), rgba(244, 63, 94, 0.12) 45%, transparent 78%)",
+      badgeClass: "bg-orange-400/15 text-orange-200 border-orange-400/30",
     };
   }
+
+  // Dusk (7 PM - 9 PM) — Twilight indigo dark
   if (currentHour >= 19 && currentHour < 21) {
     return {
       period: "evening",
       label: "Dusk",
+      isDaytime: false,
+      shellBg: "linear-gradient(160deg, #12121f 0%, #0d0d16 55%, #09090f 100%)",
+      sidebarBg: "rgba(12, 12, 18, 0.9)",
+      headerBg: "rgba(15, 15, 23, 0.84)",
+      panelBg: "rgba(20, 20, 31, 0.82)",
+      panelBorder: "rgba(165, 180, 252, 0.13)",
       atmosphere:
-        "radial-gradient(ellipse 80% 70% at 88% 8%, rgba(99, 102, 148, 0.16), rgba(55, 52, 82, 0.08) 45%, transparent 78%)",
+        "radial-gradient(ellipse 85% 75% at 84% 0%, rgba(129, 140, 248, 0.20), rgba(139, 92, 246, 0.09) 46%, transparent 78%)",
+      badgeClass: "bg-indigo-400/15 text-indigo-200 border-indigo-400/25",
     };
   }
+
+  // Night (9 PM - 5 AM) — Crisp deep obsidian with moonlight accent
   return {
     period: "night",
     label: "Night",
+    isDaytime: false,
+    shellBg: "linear-gradient(160deg, #0b0d14 0%, #09090d 60%, #07070a 100%)",
+    sidebarBg: "rgba(10, 10, 14, 0.94)",
+    headerBg: "rgba(11, 12, 17, 0.86)",
+    panelBg: "rgba(16, 17, 23, 0.86)",
+    panelBorder: "rgba(255, 255, 255, 0.09)",
     atmosphere:
-      "radial-gradient(ellipse 80% 70% at 88% 6%, rgba(82, 92, 120, 0.16), rgba(39, 39, 48, 0.08) 48%, transparent 78%)",
+      "radial-gradient(ellipse 85% 75% at 84% 0%, rgba(148, 163, 184, 0.18), rgba(71, 85, 105, 0.07) 48%, transparent 78%)",
+    badgeClass: "bg-slate-400/12 text-slate-200 border-slate-400/25",
   };
 }

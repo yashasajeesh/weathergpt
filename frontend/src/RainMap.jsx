@@ -117,26 +117,26 @@ export default function RainMap({
   return (
     <div className="panel rounded-2xl p-4 flex flex-col">
       <div className="flex items-center justify-between mb-3">
-        <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">
-          <Radar className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.7} />
+        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
+          <Radar className="w-3.5 h-3.5 text-sky-400" strokeWidth={1.8} />
           Radar
         </span>
         {onExpand && (
           <button
             type="button"
             onClick={onExpand}
-            className="text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
+            className="text-slate-300 hover:text-white transition-colors cursor-pointer"
             title="Expand map"
             aria-label="Expand map"
           >
-            <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.7} />
+            <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.8} />
           </button>
         )}
       </div>
 
       <div
         onClick={onExpand}
-        className={`h-36 rounded-xl bg-[#0b0b0e] relative overflow-hidden border border-white/[0.06] flex items-center justify-center ${
+        className={`h-36 rounded-xl bg-[#0d1117] relative overflow-hidden border border-white/[0.12] flex items-center justify-center ${
           onExpand ? "cursor-pointer group" : ""
         }`}
       >
@@ -145,7 +145,7 @@ export default function RainMap({
             src={baseTileUrl}
             alt={`Map of ${cityName}`}
             onError={() => setBaseTileFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover dark-osm-tiles opacity-85 pointer-events-none"
+            className="absolute inset-0 w-full h-full object-cover dark-osm-tiles opacity-95 pointer-events-none"
           />
         )}
 
@@ -154,40 +154,40 @@ export default function RainMap({
             src={activeFrame.url}
             alt={`Precipitation radar for ${cityName}`}
             onError={() => setFailedSrc(activeFrame.url)}
-            className="w-full h-full object-cover transition-opacity duration-300 relative z-10 opacity-85 pointer-events-none"
+            className="w-full h-full object-cover transition-opacity duration-300 relative z-10 opacity-90 pointer-events-none"
           />
         )}
 
-        {/* Crisp location marker dot */}
+        {/* Crisp high-contrast location marker dot */}
         <div
           style={{ left: markerPos.left, top: markerPos.top }}
           className="absolute -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none"
         >
-          <span className="block w-2.5 h-2.5 rounded-full bg-zinc-100 ring-4 ring-white/15" />
+          <span className="block w-3 h-3 rounded-full bg-sky-300 ring-4 ring-sky-400/30 border border-white" />
         </div>
 
-        {/* Subtle bottom-left timestamp */}
-        <div className="absolute bottom-2 left-2 text-[10px] bg-black/65 backdrop-blur-sm px-2 py-0.5 rounded-md text-zinc-300 font-medium tabular-nums z-20 border border-white/[0.08]">
+        {/* Crisp bottom-left timestamp */}
+        <div className="absolute bottom-2 left-2 text-[10px] bg-black/75 backdrop-blur-sm px-2 py-0.5 rounded-md text-slate-100 font-medium tabular-nums z-20 border border-white/15">
           {activeFrame ? activeFrame.label : "No radar"}
         </div>
 
         {baseTileFailed && (!activeFrame || imgError) && (
-          <span className="relative z-10 text-xs text-zinc-500">{cityName}</span>
+          <span className="relative z-10 text-xs text-slate-300">{cityName}</span>
         )}
       </div>
 
-      <div className="flex items-center justify-between mt-3 text-[11px] text-zinc-500 tabular-nums">
+      <div className="flex items-center justify-between mt-3 text-[11px] text-slate-400 tabular-nums">
         <button
           type="button"
           onClick={() => setIsPlaying((p) => !p)}
-          className="text-zinc-400 hover:text-zinc-100 transition-colors p-0.5 cursor-pointer"
+          className="text-slate-200 hover:text-white transition-colors p-0.5 cursor-pointer"
           title={isPlaying ? "Pause" : "Play"}
           aria-label={isPlaying ? "Pause radar playback" : "Play radar playback"}
         >
           {isPlaying ? (
-            <Pause className="w-3 h-3 fill-current" />
+            <Pause className="w-3.5 h-3.5 fill-current" />
           ) : (
-            <Play className="w-3 h-3 fill-current" />
+            <Play className="w-3.5 h-3.5 fill-current" />
           )}
         </button>
 
@@ -204,7 +204,7 @@ export default function RainMap({
                   setFrameIdx(idx);
                 }}
                 className={`cursor-pointer transition-colors ${
-                  isActive ? "text-zinc-100 font-medium" : "hover:text-zinc-300"
+                  isActive ? "text-sky-300 font-semibold" : "text-slate-400 hover:text-slate-100"
                 }`}
               >
                 {radarFrames[idx]?.label || ""}
@@ -216,7 +216,7 @@ export default function RainMap({
             <span>-2h</span>
             <span>-1h</span>
             <span>-30m</span>
-            <span className="text-zinc-200 font-medium">Now</span>
+            <span className="text-sky-300 font-semibold">Now</span>
           </>
         )}
       </div>
