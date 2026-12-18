@@ -1,48 +1,55 @@
 // frontend/src/sunMoonUtils.js
 
-// 1. Calculate daylight duration and live sun progress along the trajectory
-export function getSunPosition(sunriseStr, sunsetStr) {
-  if (!sunriseStr || !sunsetStr) return { daylight: "11h 30m", progress: 0.5, isDay: true };
+function parseClockMinutes(str) {
+  if (!str || typeof str !== "string") return null;
+  const clean = str.trim();
+  const match12 = clean.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (match12) {
+    let h = parseInt(match12[1], 10);
+    const m = parseInt(match12[2], 10);
+    const mod = match12[3].toUpperCase();
+    if (mod === "PM" && h < 12) h += 12;
+    if (mod === "AM" && h === 12) h = 0;
+    return h * 60 + m;
+  }
+  const match24 = clean.match(/(\d{1,2}):(\d{2})/);
+  if (match24) {
+    const h = parseInt(match24[1], 10);
+    const m = parseInt(match24[2], 10);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return h * 60 + m;
+  }
+  return null;
+}
 
-  const parseTime = (str) => {
-    try {
-      const parts = str.trim().split(" ");
-      if (parts.length === 2) {
-        const [time, modifier] = parts;
-        let [hours, minutes] = time.split(":").map(Number);
-        if (modifier.toUpperCase() === "PM" && hours < 12) hours += 12;
-        if (modifier.toUpperCase() === "AM" && hours === 12) hours = 0;
-        const d = new Date();
-        d.setHours(hours, minutes, 0, 0);
-        return d;
-      }
-      const [hours, minutes] = str.split(":").map(Number);
-      const d = new Date();
-      d.setHours(hours || 6, minutes || 0, 0, 0);
-      return d;
-    } catch {
-      return new Date();
-    }
-  };
+// 1. Calculate daylight duration and live sun progress along the trajectory (using city local time)
+export function getSunPosition(sunriseStr, sunsetStr, localTimeStr = null) {
+  const riseMins = parseClockMinutes(sunriseStr);
+  const setMins = parseClockMinutes(sunsetStr);
 
-  const now = new Date();
-  const rise = parseTime(sunriseStr);
-  const set = parseTime(sunsetStr);
+  if (riseMins === null || setMins === null || setMins <= riseMins) {
+    return { daylight: "--", progress: 0.5, isDay: true };
+  }
 
-  const totalDaylightMs = Math.max(1, set - rise);
-  const daylightHours = Math.floor(totalDaylightMs / (1000 * 60 * 60));
-  const daylightMins = Math.floor((totalDaylightMs % (1000 * 60 * 60)) / (1000 * 60));
+  const totalDaylightMins = setMins - riseMins;
+  const daylightHours = Math.floor(totalDaylightMins / 60);
+  const daylightMins = totalDaylightMins % 60;
+
+  let nowMins = parseClockMinutes(localTimeStr);
+  if (nowMins === null) {
+    const now = new Date();
+    nowMins = now.getHours() * 60 + now.getMinutes();
+  }
 
   let progress = 0;
   let isDay = true;
-  if (now < rise) {
+  if (nowMins < riseMins) {
     progress = 0;
     isDay = false;
-  } else if (now > set) {
+  } else if (nowMins > setMins) {
     progress = 1;
     isDay = false;
   } else {
-    progress = Math.min(1, Math.max(0, (now - rise) / totalDaylightMs));
+    progress = Math.min(1, Math.max(0, (nowMins - riseMins) / totalDaylightMins));
   }
 
   return {
@@ -55,7 +62,7 @@ export function getSunPosition(sunriseStr, sunsetStr) {
 // 2. Approximate lunar cycle and phase description
 export function getMoonPhase() {
   const date = new Date();
-  const knownNewMoon = new Date(Date.UTC(2023, 0, 21, 20, 53)); // Reference new moon
+  const knownNewMoon = new Date(Date.UTC(2023, 0, 21, 20, 53));
   const synodicMonth = 29.53058867;
   const daysSince = (date - knownNewMoon) / (1000 * 60 * 60 * 24);
   const cyclePos = ((daysSince % synodicMonth) + synodicMonth) % synodicMonth;
@@ -74,12 +81,15 @@ export function getMoonPhase() {
 
 // 3. Dynamic Health Advice for AQI
 export function getAqiAdvisory(aqi) {
-  const val = Number(aqi) || 0;
+  if (aqi === null || aqi === undefined) return "Air quality telemetry is currently unavailable.";
+  const val = Number(aqi);
+  if (Number.isNaN(val)) return "Air quality telemetry is currently unavailable.";
   if (val <= 50) return "Safe and healthy to be outdoors.";
   if (val <= 100) return "Acceptable air quality. Unusually sensitive people should limit prolonged exertion.";
   if (val <= 150) return "Unhealthy for sensitive groups. Reduce strenuous outdoor exercise.";
   if (val <= 200) return "Unhealthy air quality. Wear an N95 mask and close windows.";
-  return "Hazardous air quality. Avoid all outdoor activities.";
+  if (val <= 300) return "Very unhealthy air quality. Avoid outdoor exertion.";
+  return "Hazardous air quality. Stay indoors and keep windows closed.";
 }
 
 // 4. Dynamic Protection Advice for UV
@@ -92,21 +102,15 @@ export function getUvAdvisory(uv) {
   return "Extreme UV. Unprotected skin burns in minutes. Seek shade.";
 }
 
-// 5. Determines phase of day based on current hour or sunrise/sunset timestamps
-export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr) {
-  let currentHour = new Date().getHours(); // 0 - 23
+// 5. Determines phase of day based on city's local hour or time string
+export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr, localHour = null) {
+  let currentHour = new Date().getHours();
 
-  if (timeStr) {
-    try {
-      const match = timeStr.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-      if (match) {
-        let h = parseInt(match[1], 10);
-        const ampm = match[3]?.toUpperCase();
-        if (ampm === "PM" && h < 12) h += 12;
-        if (ampm === "AM" && h === 12) h = 0;
-        currentHour = h;
-      }
-    } catch {}
+  if (typeof localHour === "number" && localHour >= 0 && localHour <= 23) {
+    currentHour = localHour;
+  } else if (timeStr) {
+    const mins = parseClockMinutes(timeStr);
+    if (mins !== null) currentHour = Math.floor(mins / 60);
   }
 
   // Morning / Dawn (5 AM - 10 AM)
@@ -116,7 +120,6 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr) {
       label: "Morning Dawn",
       bgImage: "https://images.unsplash.com/photo-1470240731273-7821a6eeb6bd?auto=format&fit=crop&w=1200&q=80",
       glow: "from-amber-500/20 via-orange-500/10 to-transparent",
-      ambientGlow: "from-amber-500/20 via-orange-500/10 to-transparent",
     };
   }
 
@@ -127,7 +130,6 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr) {
       label: "Daylight Peak",
       bgImage: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
       glow: "from-sky-500/20 via-blue-500/10 to-transparent",
-      ambientGlow: "from-sky-500/20 via-blue-500/10 to-transparent",
     };
   }
 
@@ -138,7 +140,6 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr) {
       label: "Golden Hour",
       bgImage: "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=1200&q=80",
       glow: "from-orange-600/30 via-rose-500/15 to-transparent",
-      ambientGlow: "from-orange-600/30 via-rose-500/15 to-transparent",
     };
   }
 
@@ -149,7 +150,6 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr) {
       label: "Twilight Dusk",
       bgImage: "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1200&q=80",
       glow: "from-indigo-600/25 via-purple-900/15 to-transparent",
-      ambientGlow: "from-indigo-600/25 via-purple-900/15 to-transparent",
     };
   }
 
@@ -159,7 +159,5 @@ export function getTimeOfDayTheme(sunriseStr, sunsetStr, timeStr) {
     label: "Midnight Calm",
     bgImage: "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80",
     glow: "from-blue-900/30 via-indigo-950/20 to-transparent",
-    ambientGlow: "from-blue-900/30 via-indigo-950/20 to-transparent",
   };
 }
-

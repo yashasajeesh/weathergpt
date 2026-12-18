@@ -1,12 +1,40 @@
-import os
 import json
-from groq import Groq
+import os
+import re
 from dotenv import load_dotenv
+from groq import Groq
 
 load_dotenv()
-client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+_client = None
+
+
+def get_groq_client():
+    global _client
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        return None
+    if _client is None:
+        _client = Groq(api_key=api_key)
+    return _client
+
+
+def _extract_json_object(text: str):
+    cleaned = text.replace("```json", "").replace("```", "").strip()
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if match:
+            return json.loads(match.group(0))
+        raise
+
 
 def extract_intent(user_query: str):
+    client = get_groq_client()
+    if client is None:
+        raise RuntimeError("GROQ_API_KEY is not configured")
+
     prompt = f"""Extract the city/location and what the user wants to know from this weather query.
 Respond ONLY with valid JSON in this exact format, nothing else:
 {{"city": "<city name>", "intent": "<short description of what they want>"}}
@@ -15,33 +43,45 @@ Query: "{user_query}"
 """
     try:
         response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
+            model="llama-3.3-70b-versatile",
             messages=[{"role": "user", "content": prompt}],
-            temperature=0
+            temperature=0,
         )
-        text = response.choices[0].message.content.strip()
-        text = text.replace("```json", "").replace("```", "").strip()
-        return json.loads(text)
+        text = (response.choices[0].message.content or "").strip()
+        return _extract_json_object(text)
     except json.JSONDecodeError:
         return {"city": None, "intent": user_query}
     except Exception as e:
         raise RuntimeError(f"LLM intent extraction failed: {str(e)}")
+
 
 ROLE_INSTRUCTIONS = {
     "General": "Answer in plain, everyday language suitable for daily life decisions (umbrella, clothing, travel).",
     "Agriculture": "Answer as an agricultural advisory. Focus on soil moisture, precipitation, evapotranspiration and irrigation/sowing/harvest implications.",
     "Marine": "Answer as a marine/coastal advisory. Focus on wave height, wave period, wind, and safety for boats/fishing operations.",
     "Aviation": "Answer as an aviation weather briefing. Focus on wind speed/direction at altitude, visibility, and cloud cover relevant to flight conditions.",
-    "Smart City": "Answer as a smart-city operations advisory. Focus on rainfall accumulation, flooding risk, and infrastructure/traffic implications."
+    "Smart City": "Answer as a smart-city operations advisory. Focus on rainfall accumulation, flooding risk, and infrastructure/traffic implications.",
 }
 
 LANGUAGE_NAMES = {
     "English": "English",
     "ಕನ್ನಡ": "Kannada",
-    "हिंदी": "Hindi"
+    "हिंदी": "Hindi",
 }
 
-def explain_weather(user_query: str, weather_data: dict, role: str = "General", extra_data: dict = None, language: str = "English", aqi_data: dict = None):
+
+def explain_weather(
+    user_query: str,
+    weather_data: dict,
+    role: str = "General",
+    extra_data: dict = None,
+    language: str = "English",
+    aqi_data: dict = None,
+):
+    client = get_groq_client()
+    if client is None:
+        raise RuntimeError("GROQ_API_KEY is not configured")
+
     role_instruction = ROLE_INSTRUCTIONS.get(role, ROLE_INSTRUCTIONS["General"])
     language_name = LANGUAGE_NAMES.get(language, "English")
 
@@ -70,9 +110,9 @@ FORMAT RULES:
 Now answer the user's question in this style, using only the real data provided.
 """
     response = client.chat.completions.create(
-        model="openai/gpt-oss-20b",
+        model="llama-3.3-70b-versatile",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.4,
-        max_tokens=600
+        max_tokens=600,
     )
-    return response.choices[0].message.content.strip()
+    return (response.choices[0].message.content or "").strip()
