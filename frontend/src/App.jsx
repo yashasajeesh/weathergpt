@@ -277,6 +277,62 @@ function normalizeWeatherData(data, fallbackCity = "") {
   };
 }
 
+function buildSmartChatReply(wData, query, unit) {
+  const q = (query || "").trim().toLowerCase();
+  const city = wData?.city || "your location";
+  const cond = (wData?.condition || "mixed conditions").toLowerCase();
+  const temp = wData?.temperature;
+  const feels = wData?.apparent_temperature;
+  const maxRain = Math.max(0, ...(wData?.hourly || []).slice(0, 12).map((h) => h.rain_prob || 0));
+
+  if (/^(hi+|hello+|hey+|yo|hola|namaste|good\s+(morning|afternoon|evening))[!.?]*$/.test(q)) {
+    const tStr = temp != null ? ` It's ${formatTemp(temp, unit)} and ${cond} in ${city}.` : "";
+    return `Hey! I'm WeatherGPT.${tStr} Ask about outfits, rain chances, air quality, UV, wind, or tomorrow's forecast.`;
+  }
+  if (/\b(thanks|thank you|thx|cheers)\b/.test(q)) {
+    return `You're welcome! Let me know if you need anything else for ${city}.`;
+  }
+  if (/^(bye|goodbye|see ya|later)[!.?]*$/.test(q)) {
+    return "Take care and stay safe out there!";
+  }
+  if (/\b(wear|outfit|cloth|jacket|coat|dress|shirt|sweater|hoodie)\b/.test(q)) {
+    const tStr = formatTemp(temp, unit);
+    const fStr = formatTemp(feels, unit);
+    let pick = "Comfortable everyday layers work well today.";
+    if (temp >= 32) pick = "Go with light, breathable cotton or linen and carry water.";
+    else if (temp >= 24) pick = "Light, breathable clothing fits well — a t-shirt and light pants.";
+    else if (temp >= 16) pick = "Wear a light shirt with a thin jacket or overshirt for the breeze.";
+    else if (temp >= 8) pick = "A sweater or medium jacket over a base layer will keep you warm.";
+    else if (temp != null) pick = "Bundle up with a warm coat, layered knitwear, and gloves.";
+    const rainNote = maxRain >= 40 ? ` Pack an umbrella too — rain chance reaches ${maxRain}% in the next 12 hours.` : "";
+    return `It's ${tStr} in ${city} (feels like ${fStr}) and ${cond}. ${pick}${rainNote}`;
+  }
+  if (/\b(rain|umbrella|shower|drizzle|wet|storm|precip)\b/.test(q)) {
+    if (maxRain >= 70) return `High chance of rain in ${city} — peaks at ${maxRain}% over the next 12 hours. Bring an umbrella or rain jacket.`;
+    if (maxRain >= 35) return `Moderate rain chance in ${city} (up to ${maxRain}% over the next 12 hours). Keep a compact umbrella handy.`;
+    return `Rain looks unlikely in ${city} over the next 12 hours (peak chance ${maxRain}%, currently ${cond}).`;
+  }
+  if (/\b(aqi|air|pollut|mask|run|jog|exercise|workout|outdoor|breath)\b/.test(q)) {
+    if (wData?.aqi == null) return `Air quality telemetry is unavailable for ${city} right now.`;
+    return `Air quality in ${city} is ${wData.aqi} AQI (${wData.aqi_label}). ${getAqiAdvisory(wData.aqi)}`;
+  }
+  if (/\b(uv|sunscreen|spf|sunburn|tan)\b/.test(q)) {
+    return `UV index in ${city} is ${wData?.uv_index ?? 0} (${wData?.uv_label || "Low"}). ${getUvAdvisory(wData?.uv_index ?? 0)}`;
+  }
+  if (/\b(wind|breeze|gust|windy)\b/.test(q)) {
+    return `Winds in ${city} are currently ${wData?.wind || "--"} with ${cond} skies at ${formatTemp(temp, unit)}.`;
+  }
+  if (/\b(sunrise|sunset|sun\s+time|daylight|dark)\b/.test(q)) {
+    return `In ${city} today, sunrise is ${wData?.sunrise || "--"} and sunset is ${wData?.sunset || "--"}.`;
+  }
+  if (/\b(tomorrow|week|7-day|forecast|next\s+days)\b/.test(q) && (wData?.forecast || []).length > 1) {
+    const tmrw = wData.forecast[1];
+    const rainNote = tmrw.rain ? ` with a ${tmrw.rain} rain chance` : "";
+    return `Tomorrow (${tmrw.day}) in ${city}: ${(tmrw.condition || "mixed").toLowerCase()}, high ${formatTemp(tmrw.max_c, unit)} and low ${formatTemp(tmrw.min_c, unit)}${rainNote}.`;
+  }
+  return buildSmartBriefing(wData, unit);
+}
+
 function buildSmartBriefing(wData, unit) {
   if (!wData) return "";
   const tempText = formatTemp(wData.temperature, unit);
@@ -798,6 +854,7 @@ export default function App() {
     const content = text.trim();
     if (!content || chatLoading) return;
 
+    const priorHistory = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
     setMessages((prev) => [...prev, { role: "user", content }]);
     setChatInput("");
     setChatLoading(true);
@@ -809,8 +866,9 @@ export default function App() {
         body: JSON.stringify({
           message: content,
           weather_context: weatherData,
+          history: priorHistory,
         }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(10000),
       });
       if (res.ok) {
         const data = await res.json();
@@ -823,7 +881,7 @@ export default function App() {
       throw new Error("Empty chat reply");
     } catch {
       const botReply = weatherData
-        ? buildSmartBriefing(weatherData, unit)
+        ? buildSmartChatReply(weatherData, content, unit)
         : "Search for a city first so I can give you specific advice.";
       setMessages((prev) => [...prev, { role: "assistant", content: botReply }]);
     } finally {
@@ -1451,7 +1509,7 @@ export default function App() {
                 <div className="flex justify-between items-center p-5">
                   <div>
                     <p className="text-sm font-medium text-zinc-100">Assistant model</p>
-                    <p className="text-xs text-zinc-500 mt-0.5">Groq Llama 3.3 70B</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Groq GPT-OSS (120B / 20B)</p>
                   </div>
                   <span className="text-xs text-zinc-400">
                     {backendStatus.online && backendStatus.groq ? "Active" : "Local fallback"}

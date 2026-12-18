@@ -8,6 +8,12 @@ load_dotenv()
 
 _client = None
 
+# Active Groq models in preference order (llama-3.3-70b-versatile was retired for free/dev tiers in Aug 2026)
+def get_model_candidates():
+    configured = os.getenv("GROQ_MODEL", "").strip()
+    defaults = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+    return [m for m in ([configured] + defaults) if m]
+
 
 def get_groq_client():
     global _client
@@ -17,6 +23,30 @@ def get_groq_client():
     if _client is None:
         _client = Groq(api_key=api_key)
     return _client
+
+
+def create_chat_completion(messages, temperature=0.5, max_tokens=300):
+    client = get_groq_client()
+    if client is None:
+        raise RuntimeError("GROQ_API_KEY is not configured")
+
+    last_err = None
+    for model in get_model_candidates():
+        try:
+            response = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            content = (response.choices[0].message.content or "").strip()
+            if content:
+                return content, model
+        except Exception as e:
+            last_err = e
+            print(f"[Groq] Model '{model}' failed: {e}")
+            continue
+    raise RuntimeError(f"All Groq models failed: {last_err}")
 
 
 def _extract_json_object(text: str):
@@ -31,10 +61,6 @@ def _extract_json_object(text: str):
 
 
 def extract_intent(user_query: str):
-    client = get_groq_client()
-    if client is None:
-        raise RuntimeError("GROQ_API_KEY is not configured")
-
     prompt = f"""Extract the city/location and what the user wants to know from this weather query.
 Respond ONLY with valid JSON in this exact format, nothing else:
 {{"city": "<city name>", "intent": "<short description of what they want>"}}
@@ -42,12 +68,11 @@ Respond ONLY with valid JSON in this exact format, nothing else:
 Query: "{user_query}"
 """
     try:
-        response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+        text, _ = create_chat_completion(
             messages=[{"role": "user", "content": prompt}],
             temperature=0,
+            max_tokens=150,
         )
-        text = (response.choices[0].message.content or "").strip()
         return _extract_json_object(text)
     except json.JSONDecodeError:
         return {"city": None, "intent": user_query}
@@ -78,10 +103,6 @@ def explain_weather(
     language: str = "English",
     aqi_data: dict = None,
 ):
-    client = get_groq_client()
-    if client is None:
-        raise RuntimeError("GROQ_API_KEY is not configured")
-
     role_instruction = ROLE_INSTRUCTIONS.get(role, ROLE_INSTRUCTIONS["General"])
     language_name = LANGUAGE_NAMES.get(language, "English")
 
@@ -102,17 +123,16 @@ Here is the ONLY weather data you are allowed to use (do not invent any numbers)
 
 FORMAT RULES:
 - Write in plain, natural conversational sentences, like you're explaining it to a friend who knows nothing about weather. No markdown, no headers, no bold text, no bullet points, no tables.
-- Use as many sentences as genuinely needed to make it clear and useful — don't force it to be artificially short, but don't ramble either. A couple of sentences is fine for a simple question; a bit more is fine if the situation actually has more nuance (e.g. conditions changing through the day).
-- Do not list out every single hour's forecast — summarize patterns instead (e.g. "rain picks up after 4pm and stays heavy into the evening").
-- Include the specific numbers that actually matter (temperature, peak rain chance, wind if relevant), explained in plain terms a common person would understand, not just raw stats.
-- End with one short, practical suggestion woven naturally into the answer, not as a separate labeled section.
+- Use as many sentences as genuinely needed to make it clear and useful — don't force it to be artificially short, but don't ramble either.
+- Do not list out every single hour's forecast — summarize patterns instead.
+- Include the specific numbers that actually matter (temperature, peak rain chance, wind if relevant).
+- End with one short, practical suggestion woven naturally into the answer.
 
 Now answer the user's question in this style, using only the real data provided.
 """
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+    content, _ = create_chat_completion(
         messages=[{"role": "user", "content": prompt}],
         temperature=0.4,
         max_tokens=600,
     )
-    return (response.choices[0].message.content or "").strip()
+    return content

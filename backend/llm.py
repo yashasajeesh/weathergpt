@@ -18,20 +18,33 @@ def _get_client():
     return _client
 
 
-def extract_intent(user_query: str):
+def _complete(messages, temperature=0.3, max_tokens=400):
     client = _get_client()
+    configured = os.getenv("GROQ_MODEL", "").strip()
+    models = [m for m in [configured, "openai/gpt-oss-120b", "openai/gpt-oss-20b"] if m]
+    last_err = None
+    for model in models:
+        try:
+            res = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            return (res.choices[0].message.content or "").strip()
+        except Exception as e:
+            last_err = e
+    raise RuntimeError(f"Groq request failed: {last_err}")
+
+
+def extract_intent(user_query: str):
     prompt = f"""Extract the city/location and what the user wants to know from this weather query.
 Respond ONLY with valid JSON in this exact format, nothing else:
 {{"city": "<city name>", "intent": "<short description of what they want>"}}
 
 Query: "{user_query}"
 """
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0,
-    )
-    text = (response.choices[0].message.content or "").strip()
+    text = _complete([{"role": "user", "content": prompt}], temperature=0, max_tokens=150)
     text = text.replace("```json", "").replace("```", "").strip()
     return json.loads(text)
 
@@ -46,7 +59,6 @@ ROLE_INSTRUCTIONS = {
 
 
 def explain_weather(user_query: str, weather_data: dict, role: str = "General", extra_data: dict = None):
-    client = _get_client()
     role_instruction = ROLE_INSTRUCTIONS.get(role, ROLE_INSTRUCTIONS["General"])
 
     combined_data = {"core_weather": weather_data}
@@ -62,9 +74,4 @@ Here is the ONLY weather data you are allowed to use (do not invent any numbers)
 
 Give a short, clear, natural-language answer tailored to this {role} user's needs using only this data. If role-specific data is missing or unavailable, say so briefly rather than guessing.
 """
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.3,
-    )
-    return (response.choices[0].message.content or "").strip()
+    return _complete([{"role": "user", "content": prompt}], temperature=0.3, max_tokens=500)
