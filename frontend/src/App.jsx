@@ -12,6 +12,8 @@ import {
   Gauge,
   Eye,
   Sun,
+  Moon,
+  Navigation,
   ChevronRight,
   ChevronDown,
   MessageSquare,
@@ -34,6 +36,7 @@ import WeatherMap from "./WeatherMap";
 import WeatherChart from "./WeatherChart";
 import HistoryChart from "./HistoryChart";
 import { WeatherIcon, MoonPhaseGlyph } from "./WeatherIcon";
+import { selectHeroScene, windDirectionDegrees, buildHeroBadgeLabel } from "./heroScenes";
 import { API_BASE_URL } from "./config";
 import {
   getSunPosition,
@@ -1539,85 +1542,167 @@ export default function App() {
               {/* Left Primary Column */}
               <section className="col-span-12 lg:col-span-8">
                 <div className="relative overflow-hidden panel rounded-2xl">
-                  {/* Subtle layered daytime/night atmosphere inside hero card */}
-                  <div
-                    className="absolute inset-x-0 top-0 h-[360px] pointer-events-none opacity-80"
-                    style={{ background: theme.atmosphere }}
-                  />
+                  {/* ─── CINEMATIC HERO WITH BLENDED SKY BACKDROP ─── */}
+                  {(() => {
+                    const heroSrc = selectHeroScene({
+                      period: theme.period,
+                      condition: weatherData.condition,
+                      isDay: weatherData.is_day,
+                    });
+                    const humidityNum = Math.min(
+                      100,
+                      Math.max(0, Number.parseFloat(weatherData.humidity) || 0)
+                    );
+                    const windDeg = windDirectionDegrees(weatherData.wind, weatherData.wind_dir);
+                    const heroBadge = buildHeroBadgeLabel(
+                      weatherData.condition,
+                      weatherData.is_day,
+                      theme.period
+                    );
+                    const UvTileIcon = weatherData.is_day === 0 ? Moon : Sun;
 
-                  <div className="relative z-10 p-6 md:p-8 flex flex-col">
-                    {/* ─── HERO ─── */}
-                    <div className="pb-7">
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("Locations")}
-                          className="inline-flex items-center gap-1.5 text-[17px] font-semibold tracking-[-0.015em] text-white hover:text-sky-200 transition-colors cursor-pointer"
-                        >
-                          <span>{locationDisplay}</span>
-                          <ChevronDown className="w-4 h-4 text-slate-300" />
-                        </button>
-                        <span
-                          className={`text-[10px] font-semibold tracking-[0.06em] uppercase px-2.5 py-1 rounded-full border ${theme.badgeClass}`}
-                        >
-                          {theme.label}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-300 mt-1 tabular-nums">{weatherData.time}</p>
-
-                      <div className="mt-8 mb-8 flex items-center gap-6">
-                        <WeatherIcon
-                          condition={weatherData.condition}
-                          isDay={weatherData.is_day}
-                          className="w-14 h-14 shrink-0"
+                    return (
+                      <div className="relative overflow-hidden">
+                        {/* Seamless full-bleed photographic sky backdrop */}
+                        <img
+                          src={heroSrc}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 w-full h-full object-cover object-right-top pointer-events-none select-none transition-all duration-700"
                         />
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-[64px] md:text-[78px] font-light leading-none tracking-[-0.045em] text-white tabular-nums">
-                            {formatTemp(weatherData.temperature, unit, false)}
-                          </span>
-                          <span className="text-2xl font-light text-slate-300 -translate-y-7">
-                            °{unit}
-                          </span>
-                        </div>
-                        <div className="pl-4 border-l border-white/[0.15]">
-                          <p className="text-lg font-medium text-white tracking-[-0.01em]">
-                            {weatherData.condition}
-                          </p>
-                          <p className="text-xs text-slate-300 mt-1 tabular-nums">
-                            Feels like {formatTemp(weatherData.apparent_temperature, unit, false)}
-                          </p>
-                        </div>
-                      </div>
+                        {/* Left-to-right & bottom dark scrims for invisible seamless blend into panel */}
+                        <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-[#0e1218]/92 via-[#0e1218]/65 to-transparent" />
+                        <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#0f131a] via-transparent to-[#0e1218]/25" />
 
-                      {/* Crisp high-contrast 5-metric telemetry rail */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-y-4 gap-x-3 pt-6 border-t border-white/[0.1]">
-                        {[
-                          { label: "Humidity", value: weatherData.humidity, icon: Droplets, tint: "text-sky-400" },
-                          { label: "Wind", value: weatherData.wind, icon: Wind, tint: "text-teal-300" },
-                          { label: "Pressure", value: weatherData.pressure, icon: Gauge, tint: "text-indigo-300" },
-                          { label: "Visibility", value: weatherData.visibility, icon: Eye, tint: "text-slate-200" },
-                          {
-                            label: "UV Index",
-                            value: `${weatherData.uv_index} ${weatherData.uv_label}`,
-                            icon: Sun,
-                            tint: uvColorClass(weatherData.uv_index),
-                          },
-                        ].map((m) => {
-                          const MIcon = m.icon;
-                          return (
-                            <div key={m.label} className="space-y-1">
-                              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
-                                <MIcon className={`w-3.5 h-3.5 ${m.tint}`} strokeWidth={1.85} />
-                                {m.label}
-                              </span>
-                              <p className="text-[14px] font-medium text-white tabular-nums">
-                                {m.value}
+                        <div className="relative z-10 p-6 md:p-8 pb-6 flex flex-col justify-between min-h-[300px]">
+                          {/* Top Row: Location + Frosted Condition Pill */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("Locations")}
+                                className="inline-flex items-center gap-1.5 text-[18px] font-semibold tracking-[-0.015em] text-white hover:text-sky-200 transition-colors cursor-pointer"
+                              >
+                                <MapPin className="w-4 h-4 text-slate-300 shrink-0" strokeWidth={1.85} />
+                                <span>{locationDisplay}</span>
+                                <ChevronDown className="w-4 h-4 text-slate-300" />
+                              </button>
+                              <p className="text-xs text-slate-300/90 mt-1 tabular-nums">
+                                {weatherData.time} · {theme.label}
                               </p>
                             </div>
-                          );
-                        })}
+
+                            <span className="inline-flex items-center gap-2 text-xs font-medium text-white px-3.5 py-1.5 rounded-full bg-white/[0.1] border border-white/[0.18] backdrop-blur-md shadow-sm shrink-0">
+                              <WeatherIcon
+                                condition={weatherData.condition}
+                                isDay={weatherData.is_day}
+                                className="w-4 h-4"
+                              />
+                              <span>{heroBadge}</span>
+                            </span>
+                          </div>
+
+                          {/* Center: Crisp Giant Temperature & One-Line Summary */}
+                          <div className="my-7">
+                            <div className="flex items-start gap-1">
+                              <span className="text-[76px] md:text-[88px] font-light leading-none tracking-[-0.045em] text-white tabular-nums drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
+                                {formatTemp(weatherData.temperature, unit, false)}
+                              </span>
+                              <span className="text-[28px] md:text-[32px] font-light text-slate-300 leading-none pt-2">
+                                °{unit}
+                              </span>
+                            </div>
+                            <p className="text-[15px] text-slate-200 mt-2.5 tabular-nums font-normal">
+                              {weatherData.condition} · Feels like{" "}
+                              {formatTemp(weatherData.apparent_temperature, unit, false)}
+                            </p>
+                          </div>
+
+                          {/* Bottom Row: 5 Frosted Glass Metric Tiles */}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                            {/* Humidity with inline progress bar */}
+                            <div className="rounded-xl bg-[#0e1218]/60 border border-white/[0.14] backdrop-blur-md px-3.5 py-3 flex flex-col justify-between">
+                              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
+                                <Droplets className="w-3.5 h-3.5 text-slate-300" strokeWidth={1.8} />
+                                Humidity
+                              </span>
+                              <div className="flex items-center gap-2.5 mt-1.5">
+                                <span className="text-[15px] font-semibold text-white tabular-nums shrink-0">
+                                  {weatherData.humidity}
+                                </span>
+                                <div className="flex-1 h-1.5 rounded-full bg-white/[0.14] overflow-hidden">
+                                  <div
+                                    style={{ width: `${humidityNum}%` }}
+                                    className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-sky-400 to-sky-200"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Wind with directional compass badge */}
+                            <div className="rounded-xl bg-[#0e1218]/60 border border-white/[0.14] backdrop-blur-md px-3.5 py-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
+                                  <Wind className="w-3.5 h-3.5 text-slate-300" strokeWidth={1.8} />
+                                  Wind
+                                </span>
+                                <p className="text-[15px] font-semibold text-white tabular-nums mt-1.5 truncate">
+                                  {weatherData.wind}
+                                </p>
+                              </div>
+                              <div
+                                className="w-7 h-7 rounded-full border border-white/[0.18] bg-white/[0.06] flex items-center justify-center shrink-0"
+                                title={`Wind direction: ${weatherData.wind_dir || "Calm"}`}
+                              >
+                                <Navigation
+                                  className="w-3.5 h-3.5 text-slate-100 fill-slate-100/80 transition-transform duration-500"
+                                  style={{ transform: `rotate(${windDeg}deg)` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Pressure */}
+                            <div className="rounded-xl bg-[#0e1218]/60 border border-white/[0.14] backdrop-blur-md px-3.5 py-3">
+                              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
+                                <Gauge className="w-3.5 h-3.5 text-slate-300" strokeWidth={1.8} />
+                                Pressure
+                              </span>
+                              <p className="text-[15px] font-semibold text-white tabular-nums mt-1.5">
+                                {weatherData.pressure}
+                              </p>
+                            </div>
+
+                            {/* Visibility */}
+                            <div className="rounded-xl bg-[#0e1218]/60 border border-white/[0.14] backdrop-blur-md px-3.5 py-3">
+                              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
+                                <Eye className="w-3.5 h-3.5 text-slate-300" strokeWidth={1.8} />
+                                Visibility
+                              </span>
+                              <p className="text-[15px] font-semibold text-white tabular-nums mt-1.5">
+                                {weatherData.visibility}
+                              </p>
+                            </div>
+
+                            {/* UV Index */}
+                            <div className="rounded-xl bg-[#0e1218]/60 border border-white/[0.14] backdrop-blur-md px-3.5 py-3">
+                              <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.06em] text-slate-300 font-semibold">
+                                <UvTileIcon className="w-3.5 h-3.5 text-slate-300" strokeWidth={1.8} />
+                                UV Index
+                              </span>
+                              <p className="text-[15px] font-semibold text-white tabular-nums mt-1.5">
+                                {weatherData.uv_index}{" "}
+                                <span className={`font-medium ${uvColorClass(weatherData.uv_index)}`}>
+                                  {weatherData.uv_label}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    );
+                  })()}
+
+                  <div className="relative z-10 px-6 md:px-8 pb-7 flex flex-col">
 
                     {/* ─── HOURLY STRIP ─── */}
                     <div className="py-6 border-t border-white/[0.1]">
