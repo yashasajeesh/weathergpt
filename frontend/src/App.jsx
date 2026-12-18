@@ -20,8 +20,6 @@ import {
   Sparkles,
   X,
   Send,
-  Trash2,
-  Plus,
   AlertTriangle,
   CheckCircle2,
   Calendar,
@@ -35,6 +33,7 @@ import WeatherMap from "./WeatherMap";
 import WeatherChart from "./WeatherChart";
 import HistoryChart from "./HistoryChart";
 import HourlyForecastStrip from "./HourlyForecastStrip";
+import LocationsView from "./LocationsView";
 import { WeatherIcon, MoonPhaseGlyph } from "./WeatherIcon";
 import { selectHeroScene, windDirectionDegrees, buildHeroBadgeLabel } from "./heroScenes";
 import { API_BASE_URL } from "./config";
@@ -1273,71 +1272,19 @@ export default function App() {
 
           {/* ─── LOCATIONS TAB ─── */}
           {activeTab === "Locations" && (
-            <div className="space-y-5 w-full">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <h2 className="text-lg font-medium tracking-[-0.02em] text-zinc-100">
-                  Locations
-                </h2>
-                <form onSubmit={handleAddLocation} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newCityInput}
-                    onChange={(e) => setNewCityInput(e.target.value)}
-                    placeholder="Add city..."
-                    className="bg-[#101013] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-white/25"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add
-                  </button>
-                </form>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {savedLocations.map((c) => {
-                  const isCurrent = weatherData?.city?.toLowerCase() === c.toLowerCase();
-                  return (
-                    <div
-                      key={c}
-                      onClick={() => {
-                        setSearchInput("");
-                        void fetchWeather(c);
-                      }}
-                      className={`cursor-pointer border rounded-xl p-4 transition-colors group flex flex-col justify-between min-h-[88px] ${isCurrent
-                          ? "bg-[#151519] border-white/[0.18]"
-                          : "bg-[#101013] hover:bg-[#141418] border-white/[0.06]"
-                        }`}
-                    >
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="font-medium text-sm text-zinc-100 truncate">{c}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveLocation(c);
-                          }}
-                          className="p-1 text-zinc-600 hover:text-rose-400 transition-colors cursor-pointer opacity-70 group-hover:opacity-100"
-                          title={`Remove ${c}`}
-                          aria-label={`Remove ${c}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between mt-3">
-                        <span className="text-xs text-zinc-500 tabular-nums">
-                          {isCurrent && weatherData
-                            ? `${formatTemp(weatherData.temperature, unit)} · ${weatherData.condition}`
-                            : "View forecast"}
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 transition-colors" />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <LocationsView
+              savedLocations={savedLocations}
+              currentWeather={weatherData}
+              unit={unit}
+              newCityInput={newCityInput}
+              setNewCityInput={setNewCityInput}
+              onAddLocation={handleAddLocation}
+              onRemoveLocation={handleRemoveLocation}
+              onSelectCity={(city) => {
+                setSearchInput("");
+                void fetchWeather(city);
+              }}
+            />
           )}
 
           {/* ─── MAPS TAB ─── */}
