@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   User,
   Sprout,
@@ -338,6 +338,200 @@ function buildDeepLocalAdvisory(profileId, weatherData, extra, language, unit) {
   return `${p1}\n\n${p2}\n\n${p3}\n\n${p4}`;
 }
 
+function answerRoleQuestionLocal(profileId, query, weatherData, extra, language, unit) {
+  if (!weatherData) return "";
+  const q = String(query || "").trim().toLowerCase();
+  const city = weatherData.city || "your location";
+  const temp = weatherData.temperature;
+  const feels = weatherData.apparent_temperature ?? temp;
+  const tempStr = formatTemp(temp, unit);
+  const feelsStr = formatTemp(feels, unit);
+  const cond = (weatherData.condition || "mixed conditions").toLowerCase();
+  const hum = weatherData.humidity || "--";
+  const wind = weatherData.wind || "--";
+  const press = weatherData.pressure || "--";
+  const vis = weatherData.visibility || "--";
+  const aqi = weatherData.aqi;
+  const aqiLabel = weatherData.aqi_label || "";
+  const uv = weatherData.uv_index;
+  const uvLabel = weatherData.uv_label || "";
+  const sunrise = weatherData.sunrise || "--";
+  const sunset = weatherData.sunset || "--";
+  const hourly = (weatherData.hourly || []).slice(0, 12);
+  const temps = hourly.map((h) => h.temp_c).filter((v) => v != null);
+  const low12 = temps.length ? formatTempCompact(Math.min(...temps), unit) : formatTempCompact(temp, unit);
+  const high12 = temps.length ? formatTempCompact(Math.max(...temps), unit) : formatTempCompact(temp, unit);
+  const peakRainItem = hourly.reduce(
+    (best, h) => ((h.rain_prob || 0) > (best.rain_prob || 0) ? h : best),
+    { rain_prob: 0, time: "" }
+  );
+  const maxRain = peakRainItem.rain_prob || 0;
+  const peakTime = peakRainItem.time || "";
+  const tmrw = (weatherData.forecast || [])[1];
+  const isStorm = /thunder|storm|hail/.test(cond);
+
+  if (/^(hi+|hello+|hey+|yo|hola|namaste|good\s+(morning|afternoon|evening))[!.?]*$/.test(q)) {
+    if (language === "ಕನ್ನಡ") {
+      return `ನಮಸ್ಕಾರ! ನಾನು ${city} ಗಾಗಿ WeatherGPT (${profileId}). ಮಳೆ, ಉಡುಪು, ಗಾಳಿ, AQI, UV ಅಥವಾ ನಾಳೆಯ ಹವಾಮಾನದ ಬಗ್ಗೆ ಕೇಳಿ.`;
+    }
+    if (language === "हिंदी") {
+      return `नमस्ते! मैं ${city} के लिए WeatherGPT (${profileId}) हूँ। बारिश, कपड़े, हवा, AQI, UV या कल के मौसम के बारे में पूछें।`;
+    }
+    return `Hey! I'm WeatherGPT in ${profileId} mode for ${city} (${tempStr}, ${cond}). Ask me anything specific — rain, outfits, commute, wind, visibility, AQI, UV, or tomorrow's forecast.`;
+  }
+
+  if (language === "ಕನ್ನಡ") {
+    if (/(umbrella|rain|shower|wet|storm|ಮಳೆ|ಛತ್ರಿ)/.test(q)) {
+      return `${city} ನಲ್ಲಿ ಮುಂದಿನ 12 ಗಂಟೆಗಳಲ್ಲಿ ಮಳೆ ಸಾಧ್ಯತೆ ಗರಿಷ್ಠ ${maxRain}%${
+        peakTime && maxRain > 0 ? ` (${peakTime} ವೇಳೆಗೆ)` : ""
+      }. ${maxRain >= 40 ? "ಛತ್ರಿ ತೆಗೆದುಕೊಂಡು ಹೋಗಿ." : "ಸದ್ಯಕ್ಕೆ ಛತ್ರಿ ಅಗತ್ಯವಿಲ್ಲ."}`;
+    }
+    if (/(wear|outfit|cloth|jacket|ಬಟ್ಟೆ|ಉಡುಪು)/.test(q)) {
+      return `${city} ನಲ್ಲಿ ${tempStr} (ಅನುಭವ ${feelsStr}), ತೇವಾಂಶ ${hum}. ಆರಾಮದಾಯಕ ಬಟ್ಟೆ ಧರಿಸಿ; ಮುಂದಿನ 12 ಗಂಟೆಗಳಲ್ಲಿ ${low12}–${high12} ಇರಲಿದೆ.`;
+    }
+    if (/(aqi|air|run|exercise|ಗಾಳಿ ಗುಣಮಟ್ಟ)/.test(q)) {
+      return `${city} ಗಾಳಿಯ ಗುಣಮಟ್ಟ ${aqi ?? "--"} AQI (${aqiLabel}). ${
+        aqi != null && aqi > 100 ? "ಹೊರಗೆ ಹೆಚ್ಚು ಶ್ರಮದ ವ್ಯಾಯಾಮ ತಪ್ಪಿಸಿ." : "ಹೊರಗಿನ ಚಟುವಟಿಕೆಗೆ ಸೂಕ್ತ."
+      }`;
+    }
+    return `${city} (${profileId}): ${tempStr}, ${cond}, ಮಳೆ ${maxRain}%, ಗಾಳಿ ${wind}, AQI ${aqi ?? "--"}.`;
+  }
+
+  if (language === "हिंदी") {
+    if (/(umbrella|rain|shower|wet|storm|बारिश|छाता)/.test(q)) {
+      return `${city} में अगले 12 घंटों में बारिश की संभावना अधिकतम ${maxRain}%${
+        peakTime && maxRain > 0 ? ` (${peakTime} के आसपास)` : ""
+      } है — ${maxRain >= 40 ? "छाता साथ रखें।" : "फ़िलहाल छाते की ज़रूरत नहीं।"}`;
+    }
+    if (/(wear|outfit|cloth|jacket|कपड़े)/.test(q)) {
+      return `${city} में ${tempStr} (महसूस ${feelsStr}) और नमी ${hum} है। आरामदायक कपड़े पहनें; आगे ${low12}–${high12} रहने की उम्मीद है।`;
+    }
+    if (/(aqi|air|run|exercise|हवा की गुणवत्ता)/.test(q)) {
+      return `${city} में वायु गुणवत्ता ${aqi ?? "--"} AQI (${aqiLabel}) है। ${
+        aqi != null && aqi > 100 ? "बाहरी भारी गतिविधि सीमित रखें।" : "बाहरी गतिविधि के लिए ठीक है।"
+      }`;
+    }
+    return `${city} (${profileId}): ${tempStr}, ${cond}, बारिश ${maxRain}%, हवा ${wind}, AQI ${aqi ?? "--"}।`;
+  }
+
+  if (/\b(80m|120m|upper|altitude|shear|cloud|ceiling|metar|taf|fly|flight|runway)\b/.test(q)) {
+    const w80 = (extra?.hourly?.wind_speed_80m || []).find((v) => v != null);
+    const w120 = (extra?.hourly?.wind_speed_120m || []).find((v) => v != null);
+    const cloud = extra?.current?.cloud_cover;
+    return `In ${city}, surface wind is ${wind}, visibility ${vis}, pressure ${press}, and cloud cover ${
+      cloud != null ? `${cloud}%` : "--"
+    }.${
+      w80 != null || w120 != null
+        ? ` Upper winds read ${w80 != null ? `${Math.round(w80)} km/h` : "--"} at 80m and ${
+            w120 != null ? `${Math.round(w120)} km/h` : "--"
+          } at 120m.`
+        : ""
+    }${profileId === "Aviation" ? " Prototype only — verify official METAR/TAF briefings." : ""}`;
+  }
+
+  if (/\b(wave|swell|boat|sail|fish|sea|ocean|coast|harbor|marine|shore|tide)\b/.test(q)) {
+    const waveH = extra?.current?.wave_height;
+    const waveP = extra?.current?.wave_period;
+    const waveTxt =
+      waveH != null
+        ? `Coastal wave height near ${city} is ${waveH} m${waveP != null ? ` (${waveP}s period)` : ""}.`
+        : `Wave height data is unavailable for ${city} (inland coordinate).`;
+    return `${waveTxt} Wind ${wind}, visibility ${vis}, ${
+      isStorm ? "thunderstorm hazard active — avoid open water." : `peak rain chance ${maxRain}%.`
+    } Verify official marine forecasts before departing.`;
+  }
+
+  if (/\b(soil|irrigat\w*|crop\w*|farm\w*|field\w*|spray\w*|harvest\w*|plant\w*|agri\w*|moisture|evapotrans\w*)\b/.test(q)) {
+    const soilM = extra?.current?.soil_moisture_0_to_1cm;
+    const soilT = extra?.current?.soil_temperature_0cm;
+    const soilTxt =
+      soilM != null
+        ? ` Surface soil moisture is ${soilM.toFixed(2)} m³/m³${soilT != null ? ` at ${formatTemp(soilT, unit)}` : ""}.`
+        : "";
+    return /\b(irrigat\w*|water\w*)\b/.test(q)
+      ? `Peak rain chance in ${city} is ${maxRain}% over the next 12 hours — ${
+          maxRain >= 50
+            ? "consider delaying irrigation until rainfall is measured."
+            : "dry outlook, so decide irrigation from actual soil moisture and crop stage."
+        }${soilTxt}`
+      : `Field conditions in ${city}: ${tempStr}, ${hum} humidity, ${wind} winds, and ${maxRain}% peak rain chance.${soilTxt} Confirm with local soil tests before spraying.`;
+  }
+
+  if (/\b(waterlog\w*|flood\w*|drain\w*|traffic|road\w*|urban|infra\w*|disrupt\w*|municipal|alert\w*|warning\w*)\b/.test(q)) {
+    const risk = isStorm || maxRain >= 75 ? "High" : maxRain >= 45 ? "Moderate" : "Low";
+    return `Urban waterlogging & disruption risk in ${city} is ${risk} (peak rain ${maxRain}%, wind ${wind}, visibility ${vis}). ${
+      risk === "Low"
+        ? "Normal drainage and road conditions expected."
+        : "Monitor drainage corridors and evening commuter feeds closely."
+    } Confirm flood-prone streets with official municipal GIS feeds.`;
+  }
+
+  if (/\b(umbrella|rain|shower|drizzle|wet|storm|precip|thunder)\b/.test(q)) {
+    if (isStorm || maxRain >= 65) {
+      return `Yes — carry an umbrella in ${city}. Rain/storm probability peaks at ${maxRain}% around ${peakTime || "the next 12 hours"} (${cond}).`;
+    }
+    if (maxRain >= 35) {
+      return `A compact umbrella is a smart idea in ${city} — rain probability reaches ${maxRain}% near ${peakTime || "the coming hours"}.`;
+    }
+    return `No umbrella needed right now in ${city} — rain chance stays low (peak ${maxRain}% over the next 12 hours, currently ${cond}).`;
+  }
+
+  if (/\b(wear|outfit|cloth|jacket|coat|dress|shirt|sweater|hoodie|evening|cold|hot)\b/.test(q)) {
+    let advice = "Light, breathable everyday layers suit the weather comfortably.";
+    if (temp >= 30 || feels >= 30) {
+      advice = "Go with light, breathable cotton or linen — humidity makes it feel noticeably warmer.";
+    } else if (temp <= 15) {
+      advice = "Wear a sweater or jacket over a warm base layer, especially after dark.";
+    } else if (temp <= 21) {
+      advice = "A light shirt with a thin jacket or overshirt keeps you comfortable.";
+    }
+    return `In ${city}, it's ${tempStr} (feels like ${feelsStr}, ${cond}, ${hum} humidity). ${advice} Next 12h range: ${low12}–${high12}.`;
+  }
+
+  if (/\b(commut\w*|travel\w*|drive|driving|ride|riding|bike|scooter|walk\w*|trip\w*|go out|outside)\b/.test(q)) {
+    if (isStorm || maxRain >= 65) {
+      return `Allow extra travel time in ${city} — wet roads and ${maxRain}% peak rain near ${peakTime}.`;
+    }
+    if (aqi != null && aqi > 100) {
+      return `Roads look dry in ${city} (${maxRain}% rain, ${vis} visibility), but AQI is elevated at ${aqi} (${aqiLabel}) — keep car windows up or wear a mask on open rides.`;
+    }
+    return `Good commuting conditions in ${city}: ${cond}, ${vis} visibility, ${wind} winds, and ${maxRain}% peak rain chance.`;
+  }
+
+  if (/\b(aqi|air|pollut\w*|pm2|pm10|mask\w*|run|running|jog\w*|exercise|workout\w*|breath\w*)\b/.test(q)) {
+    if (aqi == null) return `Air quality data is unavailable for ${city}.`;
+    if (aqi <= 50) return `Air quality in ${city} is ${aqi} AQI (${aqiLabel || "Good"}) — great for running and outdoor workouts.`;
+    if (aqi <= 100) return `Air quality in ${city} is ${aqi} AQI (${aqiLabel || "Moderate"}) — fine for most people, pace prolonged outdoor exertion.`;
+    return `Air quality in ${city} is elevated at ${aqi} AQI (${aqiLabel || "Sensitive"}). Limit strenuous outdoor exercise or wear a mask.`;
+  }
+
+  if (/\b(uv|sun|sunscreen|spf|burn|tan)\b/.test(q)) {
+    if (uv == null) return `UV data is unavailable for ${city}.`;
+    return `UV index in ${city} is ${uv} (${uvLabel}). ${
+      uv <= 2 ? "Minimal protection needed right now." : uv <= 5 ? "Use SPF 30+ and sunglasses midday." : "Prioritize shade, eyewear, and SPF 30+ reapplication."
+    }`;
+  }
+
+  if (/\b(wind\w*|breeze|gust\w*|visib\w*|fog\w*|haze|hazy|pressur\w*|baromet\w*)\b/.test(q)) {
+    return `In ${city}, winds are ${wind}, visibility is ${vis}, and pressure is ${press} (${cond}).`;
+  }
+
+  if (/\b(sunrise|sunset|daylight|dark|dawn|dusk)\b/.test(q)) {
+    return `Today in ${city}, sunrise is ${sunrise} and sunset is ${sunset}.`;
+  }
+
+  if (/\b(tomorrow|next\s+day|week|7-day|forecast|weekend)\b/.test(q) && tmrw) {
+    return `Tomorrow (${tmrw.day}) in ${city}: ${(tmrw.condition || "mixed").toLowerCase()}, ${formatTempCompact(
+      tmrw.min_c,
+      unit
+    )}–${formatTempCompact(tmrw.max_c, unit)}${tmrw.rain ? `, ${tmrw.rain} rain chance` : ""}.`;
+  }
+
+  return `Live ${city} telemetry: ${tempStr} (feels like ${feelsStr}), ${cond}, ${hum} humidity, ${wind} wind, ${maxRain}% rain chance, ${
+    aqi != null ? `${aqi} AQI` : "AQI N/A"
+  }. Ask specifically about rain/umbrella, outfits, commute, wind, visibility, AQI, UV, soil/waves, or tomorrow's forecast.`;
+}
+
 async function fetchRoleExtraDirect(roleId, lat, lon) {
   try {
     if (roleId === "Agriculture") {
@@ -387,8 +581,13 @@ export default function AdvisoriesView({
   const [advisorySource, setAdvisorySource] = useState("telemetry");
   const [loadedKey, setLoadedKey] = useState("");
   const [question, setQuestion] = useState("");
-  const [qaReply, setQaReply] = useState("");
+  const [qaMessages, setQaMessages] = useState([]);
   const [qaLoading, setQaLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [qaMessages, qaLoading]);
 
   const profile = useMemo(
     () => PROFILES.find((p) => p.id === selectedRole) || PROFILES[0],
@@ -424,7 +623,7 @@ export default function AdvisoriesView({
             weather_context: wData,
             message: `Provide a comprehensive, multi-aspect ${roleId} regional weather briefing for ${wData.city} covering current atmosphere, remaining-day trajectory, wind, AQI, UV, daylight, tomorrow/7-day outlook, and practical precautions.`,
           }),
-          signal: AbortSignal.timeout(9000),
+          signal: AbortSignal.timeout(15000),
         });
         if (res.ok) {
           const json = await res.json();
@@ -449,7 +648,7 @@ export default function AdvisoriesView({
       setExtraData(roleExtra);
       setAdvisoryText(reply || buildDeepLocalAdvisory(roleId, wData, roleExtra, lang, u));
       setAdvisorySource(reply ? src : "telemetry");
-      setQaReply("");
+      setQaMessages([]);
       setLoadedKey(requestKey);
     };
 
@@ -463,6 +662,7 @@ export default function AdvisoriesView({
     const q = (promptText || question).trim();
     if (!q || !weatherData || qaLoading) return;
     setQuestion("");
+    setQaMessages((prev) => [...prev, { role: "user", text: q }]);
     setQaLoading(true);
     try {
       const res = await fetch(`${API_BASE_URL}/chat-role`, {
@@ -473,20 +673,39 @@ export default function AdvisoriesView({
           role: selectedRole,
           language,
           weather_context: weatherData,
+          is_followup: true,
           message: q,
         }),
-        signal: AbortSignal.timeout(9000),
+        signal: AbortSignal.timeout(15000),
       });
       if (res.ok) {
         const json = await res.json();
         if (json.reply) {
-          setQaReply(json.reply);
+          setQaMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              text: json.reply,
+              source: json.source === "groq" ? "ai" : "telemetry",
+            },
+          ]);
           return;
         }
       }
       throw new Error("Role Q&A fallback");
     } catch {
-      setQaReply(buildDeepLocalAdvisory(selectedRole, weatherData, extraData, language, unit));
+      const localReply = answerRoleQuestionLocal(
+        selectedRole,
+        q,
+        weatherData,
+        extraData,
+        language,
+        unit
+      );
+      setQaMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: localReply, source: "telemetry" },
+      ]);
     } finally {
       setQaLoading(false);
     }
@@ -1052,20 +1271,47 @@ export default function AdvisoriesView({
                 </div>
               </div>
 
-              {qaReply && (
-                <div className="rounded-xl bg-sky-500/[0.09] border border-sky-300/30 p-3.5 space-y-2 mt-2">
+              {(qaMessages.length > 0 || qaLoading) && (
+                <div className="pt-3 mt-2 border-t border-white/[0.08] space-y-2.5">
                   <span className="text-[10px] uppercase tracking-[0.06em] font-semibold text-sky-300 block">
-                    Follow-up Answer
+                    {profile.short} Chat
                   </span>
-                  {qaReply
-                    .split(/\n{2,}/)
-                    .map((p) => p.trim())
-                    .filter(Boolean)
-                    .map((p, idx) => (
-                      <p key={idx} className="text-xs leading-relaxed text-slate-100">
-                        {p}
-                      </p>
-                    ))}
+                  {qaMessages.map((msg, idx) => (
+                    <div
+                      key={idx}
+                      className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                    >
+                      {msg.role === "user" ? (
+                        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-white text-slate-950 px-3.5 py-2 text-xs font-medium leading-relaxed">
+                          {msg.text}
+                        </div>
+                      ) : (
+                        <div className="max-w-[94%] rounded-2xl rounded-tl-sm bg-sky-500/[0.1] border border-sky-300/25 px-3.5 py-2.5 space-y-1.5">
+                          <span className="text-[9.5px] uppercase tracking-[0.06em] font-semibold text-sky-200/90 block">
+                            {msg.source === "ai" ? "Live AI" : "Telemetry"}
+                          </span>
+                          {msg.text
+                            .split(/\n{2,}/)
+                            .map((p) => p.trim())
+                            .filter(Boolean)
+                            .map((p, pIdx) => (
+                              <p key={pIdx} className="text-xs leading-relaxed text-slate-100">
+                                {p}
+                              </p>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {qaLoading && (
+                    <div className="flex justify-start">
+                      <div className="rounded-2xl rounded-tl-sm bg-white/[0.05] border border-white/[0.1] px-3.5 py-2 text-xs text-slate-300 flex items-center gap-2">
+                        <span className="w-3 h-3 border-2 border-sky-300 border-t-transparent rounded-full animate-spin" />
+                        <span>Answering...</span>
+                      </div>
+                    </div>
+                  )}
+                  <div ref={chatEndRef} />
                 </div>
               )}
             </div>

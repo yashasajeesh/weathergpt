@@ -32,16 +32,36 @@ def create_chat_completion(messages, temperature=0.5, max_tokens=300):
 
     last_err = None
     for model in get_model_candidates():
+        extra_kwargs = {}
+        if model.startswith("openai/gpt-oss-"):
+            extra_kwargs["reasoning_effort"] = "low"
         try:
             response = client.chat.completions.create(
                 model=model,
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                **extra_kwargs,
             )
             content = (response.choices[0].message.content or "").strip()
             if content:
                 return content, model
+        except TypeError:
+            # Older groq SDK without reasoning_effort parameter
+            try:
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+                content = (response.choices[0].message.content or "").strip()
+                if content:
+                    return content, model
+            except Exception as e2:
+                last_err = e2
+                print(f"[Groq] Model '{model}' failed: {e2}")
+                continue
         except Exception as e:
             last_err = e
             print(f"[Groq] Model '{model}' failed: {e}")
@@ -115,7 +135,9 @@ ROLE_INSTRUCTIONS = {
 
 LANGUAGE_NAMES = {
     "English": "English",
+    "Kannada": "Kannada",
     "ಕನ್ನಡ": "Kannada",
+    "Hindi": "Hindi",
     "हिंदी": "Hindi",
 }
 
@@ -127,6 +149,7 @@ def explain_weather(
     extra_data: dict = None,
     language: str = "English",
     aqi_data: dict = None,
+    is_followup: bool = False,
 ):
     role_instruction = ROLE_INSTRUCTIONS.get(role, ROLE_INSTRUCTIONS["General"])
     language_name = LANGUAGE_NAMES.get(language, "English")
@@ -137,7 +160,24 @@ def explain_weather(
     if extra_data:
         combined_data["role_specific_data"] = extra_data
 
-    prompt = f"""You are a senior meteorologist and WeatherGPT intelligence engine speaking in {role} mode. A user asked: "{user_query}"
+    if is_followup:
+        prompt = f"""You are a sharp, helpful weather assistant speaking in {role} mode.
+Answer ONLY the user's specific question directly and concisely (2 to 4 plain-text sentences; no markdown headers, no bullet lists, no tables).
+
+{role_instruction}
+
+Respond ENTIRELY in {language_name}. Do not mix in English unless it is a proper noun (like a city name) or standard units (°C, km/h, hPa, km, AQI, UV, mm, m³/m³, METAR/TAF).
+
+User question: "{user_query}"
+
+Real telemetry data (use ONLY these numbers; never invent values):
+{json.dumps(combined_data)}
+
+Do NOT repeat a full general briefing — directly answer "{user_query}" with exact relevant numbers and one practical takeaway.
+"""
+        max_tok = 450
+    else:
+        prompt = f"""You are a senior meteorologist and WeatherGPT intelligence engine speaking in {role} mode. A user asked: "{user_query}"
 
 {role_instruction}
 
@@ -152,13 +192,14 @@ FORMAT & DEPTH RULES:
 - Paragraph 2 (Remaining-Day Trajectory & Extremes): summarize how the next 12 hours evolve (temperature range/swing, peak rain probability and likely timing window, wind behavior, sunrise/sunset/daylight context).
 - Paragraph 3 (Air Quality, UV & Regional Risks): cover AQI/pollutants (PM2.5/PM10 if present) with practical health guidance, UV exposure window, and any active weather hazards/alerts.
 - Paragraph 4 (Role-Specific Action Plan & Multi-Day Outlook): give specific, responsible operational guidance tailored to {role} mode (mentioning soil/ET0, wave height/period, 80m/120m winds & cloud cover, or urban drainage/disruption as relevant when present in the data) plus a quick look at tomorrow and the 7-day trend.
-- If the user asked a focused follow-up question rather than a general briefing, answer their question directly first in depth and tie in the supporting regional telemetry naturally.
 
 Now write the response using only the real telemetry provided.
 """
+        max_tok = 950
+
     content, _ = create_chat_completion(
         messages=[{"role": "user", "content": prompt}],
         temperature=0.4,
-        max_tokens=950,
+        max_tokens=max_tok,
     )
     return content
