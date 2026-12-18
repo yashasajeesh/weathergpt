@@ -137,27 +137,28 @@ def explain_weather(
     if extra_data:
         combined_data["role_specific_data"] = extra_data
 
-    prompt = f"""You are a weather assistant speaking to a {role} user. A user asked: "{user_query}"
+    prompt = f"""You are a senior meteorologist and WeatherGPT intelligence engine speaking in {role} mode. A user asked: "{user_query}"
 
 {role_instruction}
 
-Respond ENTIRELY in {language_name}. Do not mix in English unless it's a proper noun (like a city name).
+Respond ENTIRELY in {language_name}. Do not mix in English unless it is a proper noun (like a city name) or standard units (°C, km/h, hPa, km, AQI, UV, mm, m³/m³, METAR/TAF).
 
-Here is the ONLY weather data you are allowed to use (do not invent any numbers):
+Here is the ONLY weather data you are allowed to use (do NOT invent or contradict any number):
 {json.dumps(combined_data)}
 
-FORMAT RULES:
-- Write in plain, natural conversational sentences, like you're explaining it to a friend who knows nothing about weather. No markdown, no headers, no bold text, no bullet points, no tables.
-- Use as many sentences as genuinely needed to make it clear and useful — don't force it to be artificially short, but don't ramble either.
-- Do not list out every single hour's forecast — summarize patterns instead.
-- Include the specific numbers that actually matter (temperature, peak rain chance, wind if relevant).
-- End with one short, practical suggestion woven naturally into the answer.
+FORMAT & DEPTH RULES:
+- Deliver a thorough, genuinely insightful regional weather briefing organized into 3 to 4 concise plain-text paragraphs separated by blank lines (no markdown headers, no bold syntax, no bullet lists, no tables).
+- Paragraph 1 (Current Atmosphere & Conditions): cover temperature, feels-like, sky condition, humidity, pressure, visibility, and immediate comfort/exposure feel for the region.
+- Paragraph 2 (Remaining-Day Trajectory & Extremes): summarize how the next 12 hours evolve (temperature range/swing, peak rain probability and likely timing window, wind behavior, sunrise/sunset/daylight context).
+- Paragraph 3 (Air Quality, UV & Regional Risks): cover AQI/pollutants (PM2.5/PM10 if present) with practical health guidance, UV exposure window, and any active weather hazards/alerts.
+- Paragraph 4 (Role-Specific Action Plan & Multi-Day Outlook): give specific, responsible operational guidance tailored to {role} mode (mentioning soil/ET0, wave height/period, 80m/120m winds & cloud cover, or urban drainage/disruption as relevant when present in the data) plus a quick look at tomorrow and the 7-day trend.
+- If the user asked a focused follow-up question rather than a general briefing, answer their question directly first in depth and tie in the supporting regional telemetry naturally.
 
-Now answer the user's question in this style, using only the real data provided.
+Now write the response using only the real telemetry provided.
 """
     content, _ = create_chat_completion(
         messages=[{"role": "user", "content": prompt}],
         temperature=0.4,
-        max_tokens=600,
+        max_tokens=950,
     )
     return content

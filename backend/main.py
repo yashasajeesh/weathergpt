@@ -469,78 +469,279 @@ def _normalize_role(role: str) -> str:
     return "General"
 
 
-def _build_role_fallback(role: str, city: str, weather_data: dict, extra_data: dict, language: str = "English") -> str:
+def _slice_raw_hourly_from_current(weather_data: dict, count: int = 12) -> list:
     curr = (weather_data or {}).get("current") or {}
     hourly = (weather_data or {}).get("hourly") or {}
-    temp = curr.get("temperature_2m")
+    times = hourly.get("time") or []
+    temps = hourly.get("temperature_2m") or []
+    probs = hourly.get("precipitation_probability") or []
+    uvs = hourly.get("uv_index") or []
+
+    start_idx = 0
+    curr_time = curr.get("time")
+    if curr_time and len(curr_time) >= 13 and times:
+        prefix = curr_time[:13]
+        for idx, t in enumerate(times):
+            if isinstance(t, str) and t.startswith(prefix):
+                start_idx = idx
+                break
+
+    sliced = []
+    for offset in range(count):
+        i = start_idx + offset
+        if i >= len(times):
+            break
+        raw_t = times[i]
+        label = "Now" if offset == 0 else raw_t[11:16] if isinstance(raw_t, str) and len(raw_t) >= 16 else f"+{offset}h"
+        sliced.append({
+            "time": label,
+            "temp_c": temps[i] if i < len(temps) else None,
+            "rain_prob": probs[i] if i < len(probs) else 0,
+            "uv_index": uvs[i] if i < len(uvs) else None,
+        })
+    return sliced
+
+
+def _normalize_canonical_context(city: str, weather_context: Optional[dict], raw_weather: Optional[dict], aqi_current: Optional[dict]) -> dict:
+    """Build a unified telemetry dict matching the frontend dashboard payload."""
+    if weather_context and isinstance(weather_context, dict) and weather_context.get("temperature") is not None:
+        hourly = (weather_context.get("hourly") or [])[:12]
+        forecast = (weather_context.get("forecast") or [])[:7]
+        return {
+            "city": weather_context.get("city") or city,
+            "country": weather_context.get("country") or "",
+            "time": weather_context.get("time") or "",
+            "temperature": weather_context.get("temperature"),
+            "apparent_temperature": weather_context.get("apparent_temperature", weather_context.get("temperature")),
+            "condition": weather_context.get("condition") or "Mixed conditions",
+            "humidity": weather_context.get("humidity") or "--",
+            "wind": weather_context.get("wind") or "--",
+            "pressure": weather_context.get("pressure") or "--",
+            "visibility": weather_context.get("visibility") or "--",
+            "uv_index": weather_context.get("uv_index"),
+            "uv_label": weather_context.get("uv_label") or "",
+            "aqi": weather_context.get("aqi"),
+            "aqi_label": weather_context.get("aqi_label") or "",
+            "pm2_5": weather_context.get("pm2_5"),
+            "pm10": weather_context.get("pm10"),
+            "sunrise": weather_context.get("sunrise") or "--",
+            "sunset": weather_context.get("sunset") or "--",
+            "hourly": hourly,
+            "forecast": forecast,
+            "lat": weather_context.get("lat"),
+            "lon": weather_context.get("lon"),
+            "is_day": weather_context.get("is_day", 1),
+        }
+
+    curr = (raw_weather or {}).get("current") or {}
+    aqi_c = aqi_current or {}
+    hourly = _slice_raw_hourly_from_current(raw_weather, 12)
+    vis_m = curr.get("visibility")
+    vis_str = f"{round(vis_m / 1000, 1)} km" if vis_m is not None else "--"
+    press = curr.get("surface_pressure")
+    press_str = f"{round(press)} hPa" if press is not None else "--"
     hum = curr.get("relative_humidity_2m")
-    wind = curr.get("wind_speed_10m")
-    probs = [p for p in (hourly.get("precipitation_probability") or [])[:12] if p is not None]
-    max_rain = max(probs) if probs else 0
+    wind_v = curr.get("wind_speed_10m")
+    return {
+        "city": city,
+        "country": "",
+        "time": curr.get("time") or "",
+        "temperature": round(curr["temperature_2m"]) if curr.get("temperature_2m") is not None else None,
+        "apparent_temperature": round(curr["apparent_temperature"]) if curr.get("apparent_temperature") is not None else (round(curr["temperature_2m"]) if curr.get("temperature_2m") is not None else None),
+        "condition": "Mixed conditions",
+        "humidity": f"{round(hum)}%" if hum is not None else "--",
+        "wind": f"{round(wind_v)} km/h" if wind_v is not None else "--",
+        "pressure": press_str,
+        "visibility": vis_str,
+        "uv_index": aqi_c.get("uv_index"),
+        "uv_label": "",
+        "aqi": round(aqi_c["us_aqi"]) if aqi_c.get("us_aqi") is not None else None,
+        "aqi_label": "",
+        "pm2_5": aqi_c.get("pm2_5"),
+        "pm10": aqi_c.get("pm10"),
+        "sunrise": "--",
+        "sunset": "--",
+        "hourly": hourly,
+        "forecast": [],
+    }
 
-    if language in ("Kannada", "Hindi", "ಕನ್ನಡ", "हिंदी"):
-        return _build_remaining_day_briefing(
-            {
-                "city": city,
-                "temperature": temp,
-                "apparent_temperature": temp,
-                "condition": "Mixed conditions",
-                "humidity": f"{hum}%" if hum is not None else "--",
-                "wind": f"{wind} km/h" if wind is not None else "--",
-                "hourly": [{"temp_c": temp, "rain_prob": max_rain}],
-            },
-            language,
+
+def _build_role_fallback(role: str, city: str, weather_data: dict, extra_data: dict, language: str = "English", canonical_ctx: Optional[dict] = None) -> str:
+    ctx = canonical_ctx or _normalize_canonical_context(city, None, weather_data, None)
+    lang = LANGUAGE_MAP.get(language, "English")
+    c_name = ctx.get("city") or city
+    temp = ctx.get("temperature")
+    feels = ctx.get("apparent_temperature", temp)
+    cond = (ctx.get("condition") or "mixed conditions").lower()
+    hum = ctx.get("humidity") or "--"
+    wind = ctx.get("wind") or "--"
+    press = ctx.get("pressure") or "--"
+    vis = ctx.get("visibility") or "--"
+    uv = ctx.get("uv_index")
+    uv_label = ctx.get("uv_label") or ""
+    aqi = ctx.get("aqi")
+    aqi_label = ctx.get("aqi_label") or ""
+    pm25 = ctx.get("pm2_5")
+    sunrise = ctx.get("sunrise") or "--"
+    sunset = ctx.get("sunset") or "--"
+
+    hourly = (ctx.get("hourly") or [])[:12]
+    temps = [h.get("temp_c") for h in hourly if h.get("temp_c") is not None]
+    low_12 = min(temps) if temps else temp
+    high_12 = max(temps) if temps else temp
+    peak_rain_item = max(hourly, key=lambda h: (h.get("rain_prob") or 0), default={"rain_prob": 0, "time": ""})
+    max_rain = int(peak_rain_item.get("rain_prob") or 0)
+    peak_rain_time = peak_rain_item.get("time") or ""
+
+    forecast = ctx.get("forecast") or []
+    tmrw = forecast[1] if len(forecast) > 1 else None
+    wettest_day = max(forecast, key=lambda d: (d.get("rain_prob") or 0), default=None) if forecast else None
+    is_storm = bool(re.search(r"thunder|storm|hail", cond))
+
+    if lang == "Kannada":
+        p1 = f"{c_name} ({role}): ಸದ್ಯ {temp}°C (ಅನುಭವ {feels}°C) ಮತ್ತು {cond} ಹವಾಮಾನವಿದೆ. ತೇವಾಂಶ {hum}, ವಾಯು ಒತ್ತಡ {press}, ದೃಶ್ಯತೆ {vis} ಹಾಗೂ ಗಾಳಿ {wind} ವೇಗದಲ್ಲಿ ಬೀಸುತ್ತಿದೆ."
+        range_kn = f"ಮುಂದಿನ 12 ಗಂಟೆಗಳಲ್ಲಿ ತಾಪಮಾನ {low_12}°C ಯಿಂದ {high_12}°C ನಡುವೆ ಇರಲಿದೆ" if (low_12 is not None and high_12 is not None) else "ತಾಪಮಾನ ಸ್ಥಿರವಾಗಿರಲಿದೆ"
+        rain_kn = f"ಮಳೆ ಸಾಧ್ಯತೆ {peak_rain_time} ವೇಳೆಗೆ ಗರಿಷ್ಠ {max_rain}% ತಲುಪಬಹುದು." if max_rain >= 30 else f"ಭಾರಿ ಮಳೆಯ ಸಾಧ್ಯತೆ ಕಡಿಮೆ (ಗರಿಷ್ಠ {max_rain}%)."
+        p2 = f"{range_kn}; {rain_kn} ಸೂರ್ಯೋದಯ {sunrise}, ಸೂರ್ಯಾಸ್ತ {sunset}."
+        aqi_kn = f"ಗಾಳಿಯ ಗುಣಮಟ್ಟ {aqi} AQI ({aqi_label})" if aqi is not None else "ಗಾಳಿಯ ಗುಣಮಟ್ಟದ ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
+        uv_kn = f"UV ಸೂಚ್ಯಂಕ {uv} ({uv_label})" if uv is not None else "UV ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
+        p3 = f"{aqi_kn}; {uv_kn}. {('ಹೊರಗಿನ ಶ್ರಮದ ಕೆಲಸಗಳನ್ನು ಮಿತಿಗೊಳಿಸಿ.' if (aqi is not None and aqi > 100) else 'ಸದ್ಯಕ್ಕೆ ಗಾಳಿಯ ಗುಣಮಟ್ಟ ಸಹ್ಯವಾಗಿದೆ.')}"
+        tmrw_kn = f" ನಾಳೆ ({tmrw.get('day')}): {tmrw.get('min_c')}°C–{tmrw.get('max_c')}°C." if tmrw else ""
+        role_note_kn = (
+            " ವಾಯುಯಾನ ಎಚ್ಚರಿಕೆ: ಇದು ಮಾಹಿತಿ ಪ್ರೋಟೋಟೈಪ್ ಮಾತ್ರ; ಅಧಿಕೃತ METAR/TAF ವರದಿಗಳನ್ನೇ ಅನುಸರಿಸಿ."
+            if role == "Aviation"
+            else (" ಮಳೆಗೆ ಅನುಗುಣವಾಗಿ ಕ್ಷೇತ್ರ ಕಾರ್ಯ ಮತ್ತು ನೀರಾವರಿ ಯೋಜಿಸಿ." if role == "Agriculture"
+                  else (" ಹೊರಡುವ ಮೊದಲು ಅಧಿಕೃತ ಕರಾವಳಿ ಮುನ್ಸೂಚನೆ ಪರಿಶೀಲಿಸಿ." if role == "Marine & Coastal"
+                        else (" ಜಲಾವೃತ ಪ್ರದೇಶಗಳಿಗಾಗಿ ನಗರ ಪಾಲಿಕೆ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಗಮನಿಸಿ." if role == "Smart City"
+                              else " ದೈನಂದಿನ ಪ್ರಯಾಣಕ್ಕೆ ಆರಾಮದಾಯಕ ಬಟ್ಟೆ ಮತ್ತು ಅಗತ್ಯವಿದ್ದರೆ ಛತ್ರಿ ಬಳಸಿ.")))
         )
+        p4 = f"{role_note_kn.strip()}{tmrw_kn}"
+        return "\n\n".join([p1, p2, p3, p4])
 
+    if lang == "Hindi":
+        p1 = f"{c_name} ({role}): अभी तापमान {temp}°C (महसूस {feels}°C) और मौसम {cond} है। नमी {hum}, वायुदाब {press}, दृश्यता {vis} तथा हवा की गति {wind} है।"
+        range_hi = f"अगले 12 घंटों में तापमान {low_12}°C से {high_12}°C के बीच रहने की संभावना है" if (low_12 is not None and high_12 is not None) else "तापमान सामान्य बना रहेगा"
+        rain_hi = f"बारिश की संभावना {peak_rain_time} के आसपास अधिकतम {max_rain}% तक पहुँच सकती है।" if max_rain >= 30 else f"भारी बारिश की संभावना कम है (अधिकतम {max_rain}%)।"
+        p2 = f"{range_hi}; {rain_hi} सूर्योदय {sunrise} और सूर्यास्त {sunset}।"
+        aqi_hi = f"वायु गुणवत्ता {aqi} AQI ({aqi_label})" if aqi is not None else "वायु गुणवत्ता डेटा उपलब्ध नहीं"
+        uv_hi = f"UV इंडेक्स {uv} ({uv_label})" if uv is not None else "UV डेटा उपलब्ध नहीं"
+        p3 = f"{aqi_hi}; {uv_hi}। {('बाहरी भारी गतिविधि सीमित रखें।' if (aqi is not None and aqi > 100) else 'वायु स्थिति फ़िलहाल सामान्य है।')}"
+        tmrw_hi = f" कल ({tmrw.get('day')}): {tmrw.get('min_c')}°C–{tmrw.get('max_c')}°C।" if tmrw else ""
+        role_note_hi = (
+            " विमानन सूचना: यह केवल सूचनात्मक प्रोटोटाइप है; आधिकारिक METAR/TAF ब्रीफिंग का विकल्प नहीं है।"
+            if role == "Aviation"
+            else (" स्थानीय मिट्टी और फसल की स्थिति देखकर ही सिंचाई व खेत कार्य की योजना बनाएं।" if role == "Agriculture"
+                  else (" समुद्र में जाने से पहले आधिकारिक तटीय पूर्वानुमान की पुष्टि करें।" if role == "Marine & Coastal"
+                        else (" जलभराव वाले क्षेत्रों के लिए नगर निगम व आपातकालीन अलर्ट देखते रहें।" if role == "Smart City"
+                              else " मौसम के अनुसार आरामदायक कपड़े पहनें और बारिश की संभावना होने पर छाता साथ रखें।")))
+        )
+        p4 = f"{role_note_hi.strip()}{tmrw_hi}"
+        return "\n\n".join([p1, p2, p3, p4])
+
+    # English — rich 4-paragraph regional weather briefing covering every aspect
+    p1 = (
+        f"Current conditions across {c_name} show {cond} skies at {temp}°C (feels like {feels}°C). "
+        f"Atmosphere telemetry registers {hum} relative humidity, {press} surface pressure, "
+        f"and {vis} horizontal visibility, with surface winds blowing at {wind}."
+    )
+
+    if low_12 is not None and high_12 is not None and low_12 != high_12:
+        trend_phrase = f"temperatures move between {low_12}°C and {high_12}°C over the next 12 hours"
+    else:
+        trend_phrase = f"temperatures stay steady near {temp}°C over the next 12 hours"
+    rain_phrase = (
+        f"precipitation risk peaks at {max_rain}% around {peak_rain_time or 'the coming hours'}, so plan outdoor windows carefully"
+        if max_rain >= 35
+        else f"rain probability stays relatively contained (peaking at {max_rain}%{f' around {peak_rain_time}' if peak_rain_time and max_rain > 0 else ''})"
+    )
+    daylight_phrase = f" Daylight runs from {sunrise} sunrise to {sunset} sunset." if (sunrise != "--" and sunset != "--") else ""
+    p2 = f"Through the rest of the day, {trend_phrase}, while {rain_phrase}.{daylight_phrase}"
+
+    aqi_parts = []
+    if aqi is not None:
+        pm_note = f" (PM2.5 {pm25} µg/m³)" if pm25 is not None else ""
+        if aqi <= 50:
+            aqi_parts.append(f"Air quality is clean at {aqi} AQI ({aqi_label or 'Good'}){pm_note}, well suited for outdoor exposure.")
+        elif aqi <= 100:
+            aqi_parts.append(f"Air quality sits at {aqi} AQI ({aqi_label or 'Moderate'}){pm_note}; acceptable for most people, though unusually sensitive groups should pace prolonged exertion.")
+        else:
+            aqi_parts.append(f"Air quality is elevated at {aqi} AQI ({aqi_label or 'Sensitive'}){pm_note}; limit heavy outdoor exertion and consider indoor ventilation.")
+    if uv is not None:
+        if uv <= 2:
+            aqi_parts.append(f"UV exposure is low ({uv}{f' {uv_label}' if uv_label else ''}), requiring minimal sun protection right now.")
+        elif uv <= 5:
+            aqi_parts.append(f"UV exposure is moderate ({uv}{f' {uv_label}' if uv_label else ''}); sunglasses and SPF 30+ are advised during midday peaks.")
+        else:
+            aqi_parts.append(f"UV exposure is elevated ({uv}{f' {uv_label}' if uv_label else ''}); prioritize shade, protective eyewear, and SPF 30+ reapplication.")
+    if is_storm:
+        aqi_parts.append("Active convective/thunderstorm conditions are present — monitor for lightning, sudden gusts, and rapid visibility drops.")
+    p3 = " ".join(aqi_parts) if aqi_parts else "Air quality and UV sensors are currently reporting baseline telemetry with no severe atmospheric advisories."
+
+    # Role-specific action plan + tomorrow / multi-day outlook
     if role == "Agriculture":
         soil_m = ((extra_data or {}).get("current") or {}).get("soil_moisture_0_to_1cm")
-        soil_note = f" Surface soil moisture reads around {soil_m} m³/m³." if soil_m is not None else ""
-        if max_rain >= 50:
-            return (
-                f"Rain is likely in {city} over the next 12 hours (peak {max_rain}%) with {temp}°C, "
-                f"{hum}% humidity, and {wind} km/h winds.{soil_note} Depending on crop and soil conditions, "
-                "outdoor field operations and irrigation may need to be planned around the rainfall."
-            )
-        return (
-            f"Conditions in {city} look generally calm for outdoor farm planning ({temp}°C, {hum}% humidity, "
-            f"{wind} km/h winds, rain chance up to {max_rain}%).{soil_note} Monitor local soil moisture before adjusting irrigation."
+        soil_t = ((extra_data or {}).get("current") or {}).get("soil_temperature_0cm")
+        et0_vals = [v for v in ((extra_data or {}).get("hourly") or {}).get("evapotranspiration") or [] if v is not None]
+        soil_detail = (
+            f" Surface soil moisture reads {soil_m:.2f} m³/m³" + (f" at {round(soil_t)}°C" if soil_t is not None else "") + "."
+            if soil_m is not None
+            else ""
         )
-
-    if role == "Marine & Coastal":
+        et_detail = f" Evapotranspiration is near {et0_vals[0]:.2f} mm/hr." if et0_vals else ""
+        if max_rain >= 50:
+            action = f"Agriculture guidance: with up to {max_rain}% rain probability,{soil_detail}{et_detail} plan outdoor field operations, harvesting, and irrigation around expected rainfall and verify local crop and soil drainage conditions before spraying."
+        else:
+            action = f"Agriculture guidance: dry-to-mild conditions are generally favorable for routine outdoor field planning.{soil_detail}{et_detail} High humidity or breezy periods should still be weighed against local soil tests and crop stage before adjusting irrigation."
+    elif role == "Marine & Coastal":
         m_curr = (extra_data or {}).get("current") or {}
         wave_h = m_curr.get("wave_height")
-        wave_note = (
-            f" Coastal wave height is near {wave_h} m."
+        wave_p = m_curr.get("wave_period")
+        wave_detail = (
+            f"Coastal wave telemetry shows {wave_h} m significant wave height" + (f" with a {wave_p}s period." if wave_p is not None else ".")
             if wave_h is not None
-            else " Wave height data is unavailable for this location."
+            else "Wave height data is unavailable for this inland coordinate; coastal wind and storm indicators are provided instead."
         )
-        return (
-            f"Marine & coastal outlook for {city}: winds at {wind} km/h and peak rain/shower chance {max_rain}% "
-            f"over the next 12 hours.{wave_note} Confirm official coastal advisories before boating or fishing."
-        )
-
-    if role == "Aviation":
+        action = f"Marine & Coastal guidance: {wave_detail} Track surface winds ({wind}), visibility ({vis}), and {'elevated storm activity' if is_storm else f'{max_rain}% shower probability'} closely. Always verify official marine forecasts and harbor advisories prior to departure."
+    elif role == "Aviation":
         av_curr = (extra_data or {}).get("current") or {}
-        vis_m = av_curr.get("visibility")
-        vis_km = f"{round(vis_m / 1000, 1)} km" if vis_m is not None else "unavailable"
-        cloud = av_curr.get("cloud_cover", curr.get("cloud_cover", "--"))
-        return (
-            f"Aviation overview for {city}: surface wind {wind} km/h, visibility {vis_km}, cloud cover {cloud}%, "
-            f"and peak precipitation chance {max_rain}% over the next 12 hours. "
-            "Informational prototype only — verify official METAR/TAF and pre-flight briefings before flying."
+        av_hourly = (extra_data or {}).get("hourly") or {}
+        w80_vals = [v for v in (av_hourly.get("wind_speed_80m") or []) if v is not None]
+        w120_vals = [v for v in (av_hourly.get("wind_speed_120m") or []) if v is not None]
+        cloud = av_curr.get("cloud_cover")
+        upper = (
+            f" Model upper-level winds read {round(w80_vals[0])} km/h at 80m and {round(w120_vals[0])} km/h at 120m."
+            if (w80_vals and w120_vals)
+            else ""
         )
-
-    if role == "Smart City":
-        risk = "elevated" if max_rain >= 70 else "moderate" if max_rain >= 40 else "low"
-        return (
-            f"Smart City status for {city}: urban rainfall/waterlogging risk is {risk} over the next 12 hours "
-            f"(peak precipitation chance {max_rain}%, wind {wind} km/h, temp {temp}°C). "
-            "Monitor official municipal drainage and traffic feeds if heavy showers develop."
+        cloud_str = f"cloud cover {cloud}%" if cloud is not None else "cloud cover unavailable"
+        action = f"Aviation guidance: surface wind {wind}, visibility {vis}, {cloud_str}, and pressure reference {press}.{upper} {'Convective thunderstorm risk requires heightened caution.' if is_storm else f'Peak precipitation probability is {max_rain}%.'} Informational prototype only — always verify official METAR/TAF and pre-flight operational briefings."
+    elif role == "Smart City":
+        risk = "High" if (is_storm or max_rain >= 75) else "Moderate" if max_rain >= 45 else "Low"
+        action = (
+            f"Smart City guidance: overall weather-disruption and waterlogging risk is {risk} (peak rain chance {max_rain}%, wind {wind}, visibility {vis}). "
+            + ("Prioritize drainage inspection, commuter alerts, and transit contingency monitoring for low-lying corridors." if risk == "High"
+               else "Keep routine drainage checks and peak-hour traffic monitoring active in case localized showers build." if risk == "Moderate"
+               else "Urban transport and drainage infrastructure face low weather-related disruption risk right now.")
+            + " Confirm flood-prone locations strictly against official municipal GIS and emergency feeds."
         )
+    else:
+        comfort = (
+            "Carry an umbrella and allow extra commute buffer." if max_rain >= 50
+            else "Light, breathable layers suit warm daytime stretches; keep a light layer ready after sunset." if (temp is not None and temp >= 24)
+            else "Layer up comfortably, especially during cooler morning and late-evening windows." if (temp is not None and temp <= 18)
+            else "Comfortable everyday layers suit both commuting and outdoor errands."
+        )
+        action = f"General outlook & advice: {comfort}"
 
-    if max_rain >= 50:
-        return f"Rain is likely in {city} (peak {max_rain}% in the next 12 hours) at {temp}°C with {wind} km/h winds. Carry an umbrella if travelling."
-    return f"In {city}, expect {temp}°C with {wind} km/h winds and a {max_rain}% peak rain chance over the next 12 hours. Dress comfortably for your plans."
+    outlook_parts = []
+    if tmrw:
+        tmrw_rain = f", {tmrw.get('rain')} rain chance" if tmrw.get("rain") else ""
+        outlook_parts.append(f"Tomorrow ({tmrw.get('day')}) trends {tmrw.get('min_c')}°C–{tmrw.get('max_c')}°C ({(tmrw.get('condition') or 'mixed').lower()}{tmrw_rain}).")
+    if wettest_day and (wettest_day.get("rain_prob") or 0) >= 40:
+        outlook_parts.append(f"Wettest window in the 7-day outlook is {wettest_day.get('day')} at {wettest_day.get('rain_prob')}% rain probability.")
+    p4 = " ".join([action] + outlook_parts)
+
+    return "\n\n".join([p1, p2, p3, p4])
 
 
 @app.post("/chat-role")
@@ -548,9 +749,13 @@ async def chat_role(request: ChatRequest):
     query_text = (request.message or request.query or "").strip()
     role = _normalize_role(request.role)
     if not query_text:
-        query_text = f"Provide a clear, practical {role} weather advisory based on current and upcoming conditions."
+        query_text = (
+            f"Provide a comprehensive, multi-aspect {role} regional weather briefing covering "
+            "current atmosphere, remaining-day trajectory, wind, AQI, UV, daylight, tomorrow/7-day outlook, and operational precautions."
+        )
 
-    city = request.city
+    w_ctx = request.weather_context if isinstance(request.weather_context, dict) else None
+    city = request.city or (w_ctx.get("city") if w_ctx else None)
     if not city:
         try:
             intent = await asyncio.to_thread(extract_intent, query_text)
@@ -563,22 +768,39 @@ async def chat_role(request: ChatRequest):
             "error": "I couldn't figure out which city you're asking about. Try including a city name, e.g. 'weather in Chennai'."
         }
 
-    try:
-        location = await get_coordinates(city)
-    except ValueError:
-        return {"error": f"Sorry, I couldn't find the city '{city}'. Please check the spelling and try again."}
-    except Exception:
-        return {"error": "Couldn't reach the location service. Please check your internet connection and try again."}
+    # If the frontend supplied canonical weather telemetry with lat/lon, reuse it so UI tiles & briefing ALWAYS match 100%
+    if w_ctx and w_ctx.get("lat") is not None and w_ctx.get("lon") is not None and w_ctx.get("temperature") is not None:
+        location = {
+            "name": w_ctx.get("city") or city,
+            "country": w_ctx.get("country") or "",
+            "lat": w_ctx["lat"],
+            "lon": w_ctx["lon"],
+        }
+        weather_data = w_ctx
+        aqi_current = {
+            "us_aqi": w_ctx.get("aqi"),
+            "uv_index": w_ctx.get("uv_index"),
+            "pm2_5": w_ctx.get("pm2_5"),
+            "pm10": w_ctx.get("pm10"),
+        }
+    else:
+        try:
+            location = await get_coordinates(city)
+        except ValueError:
+            return {"error": f"Sorry, I couldn't find the city '{city}'. Please check the spelling and try again."}
+        except Exception:
+            return {"error": "Couldn't reach the location service. Please check your internet connection and try again."}
 
-    try:
-        weather_data, aqi_data = await asyncio.gather(
-            get_weather(location["lat"], location["lon"], city_name=city),
-            get_aqi(location["lat"], location["lon"]),
-        )
-    except Exception:
-        return {"error": "Couldn't fetch weather data right now. Please try again shortly."}
+        try:
+            weather_data, aqi_data = await asyncio.gather(
+                get_weather(location["lat"], location["lon"], city_name=city),
+                get_aqi(location["lat"], location["lon"]),
+            )
+        except Exception:
+            return {"error": "Couldn't fetch weather data right now. Please try again shortly."}
+        aqi_current = aqi_data.get("current", {}) if isinstance(aqi_data, dict) else {}
 
-    aqi_current = aqi_data.get("current", {}) if isinstance(aqi_data, dict) else {}
+    canonical_ctx = _normalize_canonical_context(location["name"], w_ctx, weather_data, aqi_current)
 
     extra_data = None
     try:
@@ -596,7 +818,7 @@ async def chat_role(request: ChatRequest):
         reply = await asyncio.to_thread(
             explain_weather,
             query_text,
-            weather_data,
+            canonical_ctx,
             role,
             extra_data,
             LANGUAGE_MAP.get(request.language, "English"),
@@ -605,7 +827,7 @@ async def chat_role(request: ChatRequest):
     except Exception as e:
         print(f"[ChatRole] Falling back for role '{role}': {e}")
         source = "fallback"
-        reply = _build_role_fallback(role, location["name"], weather_data, extra_data, request.language)
+        reply = _build_role_fallback(role, location["name"], weather_data, extra_data, request.language, canonical_ctx=canonical_ctx)
 
     try:
         alerts = generate_alerts(weather_data, role, aqi_data=aqi_current)

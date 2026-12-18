@@ -41,20 +41,22 @@ body {
   filter: grayscale(85%) invert(100%) brightness(0.84) contrast(1.14) hue-rotate(195deg);
 }
 
-/* Dynamic themed surface panel */
-.panel {
-  background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  transition: background 0.5s ease, border-color 0.5s ease;
-}
+@layer components {
+  /* Dynamic themed surface panel */
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    transition: background 0.35s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
 
-.glass {
-  background: var(--panel-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--panel-border);
+  .glass {
+    background: var(--panel-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--panel-border);
+  }
 }
 
 @keyframes fadeIn {
