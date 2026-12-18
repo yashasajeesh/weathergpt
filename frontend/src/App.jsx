@@ -24,7 +24,6 @@ import {
   Plus,
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Calendar,
   Sunrise,
   Sunset,
@@ -35,6 +34,7 @@ import RainMap from "./RainMap";
 import WeatherMap from "./WeatherMap";
 import WeatherChart from "./WeatherChart";
 import HistoryChart from "./HistoryChart";
+import HourlyForecastStrip from "./HourlyForecastStrip";
 import { WeatherIcon, MoonPhaseGlyph } from "./WeatherIcon";
 import { selectHeroScene, windDirectionDegrees, buildHeroBadgeLabel } from "./heroScenes";
 import { API_BASE_URL } from "./config";
@@ -1704,61 +1704,17 @@ export default function App() {
 
                   <div className="relative z-10 px-6 md:px-8 pb-7 flex flex-col">
 
-                    {/* ─── HOURLY STRIP ─── */}
-                    <div className="py-6 border-t border-white/[0.1]">
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-200">
-                          <Clock className="w-3.5 h-3.5 text-sky-400" strokeWidth={1.85} />
-                          Hourly
-                        </span>
-                        {(weatherData.hourly || []).length > 12 && (
-                          <button
-                            type="button"
-                            onClick={() => setShowFullHourly((prev) => !prev)}
-                            className="text-[11px] font-medium text-slate-300 hover:text-white flex items-center gap-0.5 transition-colors cursor-pointer"
-                          >
-                            {showFullHourly ? "12 hours" : "24 hours"}
-                            <ChevronRight
-                              className={`w-3.5 h-3.5 transition-transform ${
-                                showFullHourly ? "rotate-90" : ""
-                              }`}
-                            />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex items-stretch overflow-x-auto gap-1.5 scrollbar-none -mx-1 px-1">
-                        {displayedHourly.map((item, idx) => (
-                          <div
-                            key={`${item.time}-${idx}`}
-                            className={`flex flex-col items-center justify-between min-w-[60px] py-3 px-2 rounded-xl transition-colors shrink-0 ${
-                              idx === 0
-                                ? "bg-sky-400/[0.14] border border-sky-300/35"
-                                : "hover:bg-white/[0.06] border border-transparent"
-                            }`}
-                          >
-                            <span
-                              className={`text-[11px] tabular-nums whitespace-nowrap ${
-                                idx === 0 ? "text-sky-200 font-semibold" : "text-slate-300"
-                              }`}
-                            >
-                              {item.time}
-                            </span>
-                            <WeatherIcon
-                              condition={item.condition}
-                              isDay={item.is_day}
-                              className="w-4 h-4 my-2.5"
-                            />
-                            <span className="text-[10px] font-medium tabular-nums h-3.5 text-sky-300">
-                              {item.rain || ""}
-                            </span>
-                            <span className="text-[13px] font-semibold text-white tabular-nums mt-1">
-                              {formatTemp(item.temp_c, unit, false)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    {/* ─── HOURLY FORECAST CURVE ─── */}
+                    <HourlyForecastStrip
+                      items={displayedHourly}
+                      totalCount={(weatherData.hourly || []).length}
+                      showFullHourly={showFullHourly}
+                      onToggleExpand={() => setShowFullHourly((prev) => !prev)}
+                      unit={unit}
+                      sunrise={weatherData.sunrise}
+                      sunset={weatherData.sunset}
+                      localHour={weatherData.local_hour}
+                    />
 
                     {/* ─── 7-DAY FORECAST ─── */}
                     <div className="py-6 border-t border-white/[0.1]">
