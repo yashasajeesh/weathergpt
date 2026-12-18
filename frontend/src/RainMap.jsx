@@ -136,7 +136,7 @@ export default function RainMap({
 
       <div
         onClick={onExpand}
-        className={`h-36 rounded-xl bg-[#0d1117] relative overflow-hidden border border-white/[0.12] flex items-center justify-center ${
+        className={`h-40 xl:h-48 rounded-xl bg-[#0d1117] relative overflow-hidden border border-white/[0.12] flex items-center justify-center ${
           onExpand ? "cursor-pointer group" : ""
         }`}
       >

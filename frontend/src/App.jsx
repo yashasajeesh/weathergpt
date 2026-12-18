@@ -979,7 +979,7 @@ export default function App() {
         className="relative z-20 w-full border-b border-white/[0.12] backdrop-blur-2xl shrink-0 transition-colors duration-500"
         style={{ background: theme.headerBg }}
       >
-        <div className="w-full max-w-[1800px] mx-auto px-5 md:px-8 h-[82px] flex items-center justify-between gap-4 lg:gap-6">
+        <div className="w-full px-4 md:px-6 lg:px-7 h-[82px] flex items-center justify-between gap-4 lg:gap-6">
           {/* Brand */}
           <button
             type="button"
@@ -1005,7 +1005,7 @@ export default function App() {
                   searchInputRef.current?.blur();
                 }
               }}
-              className="relative flex-1 min-w-[200px] max-w-2xl group"
+              className="relative flex-1 min-w-[200px] group"
             >
               <div className="flex items-center h-12 rounded-xl bg-white/[0.08] border border-white/[0.16] shadow-[0_2px_14px_rgba(0,0,0,0.22)] transition-all focus-within:bg-white/[0.12] focus-within:border-sky-300/60 focus-within:ring-2 focus-within:ring-sky-400/20 hover:border-white/[0.26]">
                 <Search
@@ -1105,7 +1105,7 @@ export default function App() {
       <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-0">
 
         {/* Scrollable Workspace */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-7">
+        <main className="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5 lg:px-7 lg:py-6">
           {error && (
             <div className="mb-5 px-4 py-3 rounded-xl bg-rose-500/[0.07] border border-rose-500/20 text-rose-200 text-xs flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
@@ -1189,7 +1189,7 @@ export default function App() {
 
           {/* ─── INSIGHTS TAB ─── */}
           {activeTab === "Insights" && (
-            <div className="space-y-5 max-w-5xl mx-auto">
+            <div className="space-y-5 w-full">
               {weatherData ? (
                 <>
                   <div className="flex items-baseline justify-between">
@@ -1274,7 +1274,7 @@ export default function App() {
 
           {/* ─── LOCATIONS TAB ─── */}
           {activeTab === "Locations" && (
-            <div className="space-y-5 max-w-4xl mx-auto">
+            <div className="space-y-5 w-full">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <h2 className="text-lg font-medium tracking-[-0.02em] text-zinc-100">
                   Locations
@@ -1344,7 +1344,7 @@ export default function App() {
 
           {/* ─── MAPS TAB ─── */}
           {activeTab === "Maps" && (
-            <div className="space-y-4 max-w-5xl mx-auto">
+            <div className="space-y-4 w-full">
               <div className="panel rounded-2xl p-5">
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -1356,7 +1356,7 @@ export default function App() {
                     </p>
                   </div>
                 </div>
-                <div className="h-[520px] rounded-xl overflow-hidden border border-white/[0.06]">
+                <div className="h-[calc(100vh-220px)] min-h-[480px] rounded-xl overflow-hidden border border-white/[0.06]">
                   <WeatherMap
                     location={{
                       lat: weatherData?.lat ?? 12.9716,
@@ -1372,7 +1372,7 @@ export default function App() {
 
           {/* ─── ALERTS TAB ─── */}
           {activeTab === "Alerts" && (
-            <div className="space-y-5 max-w-4xl mx-auto">
+            <div className="space-y-5 w-full">
               <h2 className="text-lg font-medium tracking-[-0.02em] text-zinc-100">
                 Advisories{weatherData?.city ? ` · ${weatherData.city}` : ""}
               </h2>
@@ -1445,7 +1445,7 @@ export default function App() {
 
           {/* ─── SETTINGS TAB ─── */}
           {activeTab === "Settings" && (
-            <div className="space-y-4 max-w-2xl mx-auto">
+            <div className="space-y-4 max-w-5xl mx-auto w-full">
               <h2 className="text-lg font-medium tracking-[-0.02em] text-zinc-100">Settings</h2>
               <div className="panel rounded-2xl divide-y divide-white/[0.06]">
                 <div className="flex justify-between items-center p-5">
@@ -1535,7 +1535,7 @@ export default function App() {
 
           {/* ─── MAIN WEATHER VIEW ─── */}
           {weatherData && activeTab === "Weather" && (
-            <div className="grid grid-cols-12 gap-5 items-start w-full max-w-[1800px] mx-auto px-1 md:px-2">
+            <div className="grid grid-cols-12 gap-5 lg:gap-6 items-start w-full">
               {/* Left Primary Column */}
               <section className="col-span-12 lg:col-span-8">
                 <div className="relative overflow-hidden panel rounded-2xl">
@@ -1764,7 +1764,7 @@ export default function App() {
                             <span>Preparing summary...</span>
                           </div>
                         ) : (
-                          <p className="text-[13px] leading-relaxed text-slate-200 max-w-2xl">
+                          <p className="text-[13.5px] leading-relaxed text-slate-200 max-w-4xl">
                             {aiSummary || buildSmartBriefing(weatherData, unit)}
                           </p>
                         )}
